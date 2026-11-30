@@ -14,10 +14,10 @@
     "test": "node --test \"tests/js/**/*.test.mjs\""
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.14",
+    "@biomejs/biome": "2.6.8",
     "@wordpress/browserslist-config": "7.2.0",
     "@wordpress/eslint-plugin": "28.2.0",
-    "@wordpress/stylelint-config": "27.1.0",
+    "@wordpress/stylelint-config": "27.2.0",
     "eslint": "9.39.5",
     "eslint-plugin-compat": "7.0.2",
     "eslint-plugin-unicorn": "65.0.1",
