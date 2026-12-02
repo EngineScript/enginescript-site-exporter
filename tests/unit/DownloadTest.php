@@ -1,15 +1,16 @@
 <?php
 /**
  * Tests for downloading and deleting an export: the request checks, the rate limit, path and
- * identity validation, opening the exact file, and deletion.
+ * identity validation, opening and streaming the exact file, and deletion.
  *
- * Streaming the file ends the PHP process, so it is not run here.
+ * esse_serve_file_download() clears every output buffer, PHPUnit's too, and ends the PHP process,
+ * so a whole download runs in its own process (tests/download-request.php).
  *
  * @package EngineScript_Site_Exporter
  */
 
 /**
- * Covers includes/download.php up to the point where the file is streamed.
+ * Covers includes/download.php up to the exit that ends a download.
  */
 final class DownloadTest extends SseTestCase {
 
@@ -170,6 +171,71 @@ final class DownloadTest extends SseTestCase {
 
 		esse_set_download_headers( 'a"b.zip', 10 );
 		esse_set_download_headers( 'notes.txt', -5 );
+	}
+
+	public function test_an_opened_download_is_streamed_whole_and_its_handle_closed(): void {
+		$opened = esse_open_validated_export_download( esse_validate_export_file_for_download( self::ARCHIVE, $this->directory_name ) );
+
+		$streamed = $this->capture(
+			static function () use ( $opened ): void {
+				esse_output_file_content( $opened['handle'], $opened['filename'], $opened['filesize'] );
+			}
+		);
+
+		$this->assertSame( str_repeat( 'z', 64 ), $streamed );
+		$this->assertFalse( is_resource( $opened['handle'] ), 'The handle is closed.' );
+		$this->assertStringNotContainsString( 'ended before the expected byte count', $this->stored_log() );
+	}
+
+	public function test_a_download_request_clears_other_output_records_the_download_and_ends(): void {
+		$work   = $this->make_temporary_directory();
+		$report = $work . '/report.json';
+		$pipes  = array();
+
+		// The command is this PHP and a script of the suite; nothing in it comes from outside the test.
+		// nosemgrep: php.lang.security.exec-use.exec-use, php_exec_rule-exec-use
+		$process = proc_open( array( PHP_BINARY, dirname( __DIR__ ) . '/download-request.php', $work, $report ), array( 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ), $pipes );
+		$this->assertIsResource( $process );
+		$output = (string) stream_get_contents( $pipes[1] );
+		$errors = (string) stream_get_contents( $pipes[2] );
+		fclose( $pipes[1] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Process pipe.
+		fclose( $pipes[2] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Process pipe.
+		$status = proc_close( $process );
+
+		$this->assertSame( 0, $status, $errors );
+		$this->assertSame( str_repeat( 'z', 64 ), $output, 'Only the file reaches the response; buffered output from before is dropped.' );
+		$result = json_decode( (string) file_get_contents( $report ), true );
+		$this->assertSame( 0, $result['buffers'], 'No output buffer is left.' );
+		$this->assertTrue( $result['rate_limited'], 'The rate limit started.' );
+		$this->assertStringContainsString( 'Export downloaded: ' . self::ARCHIVE, $result['log'] );
+		$this->assertStringNotContainsString( 'ended before the expected byte count', $result['log'] );
+	}
+
+	public function test_a_download_that_stops_early_is_logged_as_an_error(): void {
+		$handle = fopen( $this->archive_path(), 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Test fixture.
+
+		$streamed = $this->capture(
+			static function () use ( $handle ): void {
+				esse_output_file_content( $handle, self::ARCHIVE, 65 );
+			}
+		);
+
+		$this->assertSame( 64, strlen( $streamed ) );
+		$this->assertStringContainsString( 'Secure file download stream ended before the expected byte count: ' . self::ARCHIVE, $this->stored_log() );
+	}
+
+	public function test_a_download_that_cannot_be_opened_is_refused_without_starting_the_rate_limit(): void {
+		$file = esse_validate_export_file_for_download( self::ARCHIVE, $this->directory_name );
+
+		$refusal = $this->expect_die(
+			static function () use ( $file ): void {
+				esse_serve_file_download( array_merge( $file, array( 'filesize' => 1 ) ) );
+			}
+		);
+
+		$this->assertSame( 403, $refusal->status );
+		$this->assertStringContainsString( 'Export download refused:', $this->stored_log() );
+		$this->assertTrue( esse_check_download_rate_limit() );
 	}
 
 	public function test_deletion_removes_the_archive_and_redirects_with_a_success_notice(): void {
