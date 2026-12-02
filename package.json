@@ -14,7 +14,7 @@
     "test": "node --test \"tests/js/**/*.test.mjs\""
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@wordpress/browserslist-config": "7.2.0",
     "@wordpress/eslint-plugin": "28.2.0",
     "@wordpress/stylelint-config": "27.2.0",
