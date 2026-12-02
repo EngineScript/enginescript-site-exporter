@@ -3,8 +3,8 @@
  * Tests for downloading and deleting an export: the request checks, the rate limit, path and
  * identity validation, opening and streaming the exact file, and deletion.
  *
- * esse_serve_file_download() ends the PHP process after its two steps, so the steps run here
- * on their own.
+ * esse_serve_file_download() clears every output buffer, PHPUnit's too, and ends the PHP process,
+ * so a whole download runs in its own process (tests/download-request.php).
  *
  * @package EngineScript_Site_Exporter
  */
@@ -173,44 +173,42 @@ final class DownloadTest extends SseTestCase {
 		esse_set_download_headers( 'notes.txt', -5 );
 	}
 
-	/**
-	 * Start a download as a request would, then give PHPUnit back the output buffers it closed.
-	 *
-	 * @param array<string, mixed> $file Validated file data.
-	 * @return array<string, mixed> Opened download.
-	 */
-	private function start_download( array $file ): array {
-		$level = ob_get_level();
-		ob_start();
-		echo 'output from another plugin';
-		try {
-			$opened = esse_start_file_download( $file );
-			$this->assertSame( 0, ob_get_level(), 'Nothing buffered can reach the download.' );
-		} finally {
-			while ( ob_get_level() < $level ) {
-				ob_start();
-			}
-		}
-
-		return $opened;
-	}
-
-	public function test_a_started_download_clears_buffers_and_is_recorded_before_it_is_streamed(): void {
-		$file = esse_validate_export_file_for_download( self::ARCHIVE, $this->directory_name );
-
-		$opened = $this->start_download( $file );
-
-		$this->assertFalse( esse_check_download_rate_limit(), 'The rate limit has started.' );
-		$this->assertStringContainsString( 'Export downloaded: ' . self::ARCHIVE, $this->stored_log() );
+	public function test_an_opened_download_is_streamed_whole_and_its_handle_closed(): void {
+		$opened = esse_open_validated_export_download( esse_validate_export_file_for_download( self::ARCHIVE, $this->directory_name ) );
 
 		$streamed = $this->capture(
 			static function () use ( $opened ): void {
 				esse_output_file_content( $opened['handle'], $opened['filename'], $opened['filesize'] );
 			}
 		);
+
 		$this->assertSame( str_repeat( 'z', 64 ), $streamed );
 		$this->assertFalse( is_resource( $opened['handle'] ), 'The handle is closed.' );
 		$this->assertStringNotContainsString( 'ended before the expected byte count', $this->stored_log() );
+	}
+
+	public function test_a_download_request_clears_other_output_records_the_download_and_ends(): void {
+		$work   = $this->make_temporary_directory();
+		$report = $work . '/report.json';
+		$pipes  = array();
+
+		// The command is this PHP and a script of the suite; nothing in it comes from outside the test.
+		// nosemgrep: php.lang.security.exec-use.exec-use, php_exec_rule-exec-use
+		$process = proc_open( array( PHP_BINARY, dirname( __DIR__ ) . '/download-request.php', $work, $report ), array( 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ), $pipes );
+		$this->assertIsResource( $process );
+		$output = (string) stream_get_contents( $pipes[1] );
+		$errors = (string) stream_get_contents( $pipes[2] );
+		fclose( $pipes[1] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Process pipe.
+		fclose( $pipes[2] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Process pipe.
+		$status = proc_close( $process );
+
+		$this->assertSame( 0, $status, $errors );
+		$this->assertSame( str_repeat( 'z', 64 ), $output, 'Only the file reaches the response; buffered output from before is dropped.' );
+		$result = json_decode( (string) file_get_contents( $report ), true );
+		$this->assertSame( 0, $result['buffers'], 'No output buffer is left.' );
+		$this->assertTrue( $result['rate_limited'], 'The rate limit started.' );
+		$this->assertStringContainsString( 'Export downloaded: ' . self::ARCHIVE, $result['log'] );
+		$this->assertStringNotContainsString( 'ended before the expected byte count', $result['log'] );
 	}
 
 	public function test_a_download_that_stops_early_is_logged_as_an_error(): void {
