@@ -279,16 +279,15 @@ function esse_prepare_download_output(): true|WP_Error {
 }
 
 /**
- * Streams the exact opened file content and terminates the request.
+ * Streams the exact opened file content, and logs whether all of it was sent.
  *
  * @since 2.0.0
  * @param resource $handle        Validated open file handle.
  * @param string   $filename      Filename for logging.
  * @param int      $expected_size Expected streamed byte count.
  * @SuppressWarnings("PHPMD.ErrorControlOperator")
- * @SuppressWarnings("PHPMD.ExitExpression") The request ends when the file has been sent.
  */
-function esse_output_file_content( $handle, string $filename, int $expected_size ): never {
+function esse_output_file_content( $handle, string $filename, int $expected_size ): void {
 	$streamed_bytes = @fpassthru( $handle ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Stream failure must not inject warning text into an attachment response.
 	fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closing the exact local download handle.
 
@@ -297,17 +296,16 @@ function esse_output_file_content( $handle, string $filename, int $expected_size
 	} else {
 		esse_log( 'Secure file download served from an identity-checked handle: ' . $filename, 'info' );
 	}
-
-	exit;
 }
 
 /**
- * Serves a file download with exact opened-object validation.
+ * Opens a download, starts its rate limit, records it, and sends its headers.
  *
- * @since 2.0.0
+ * @since 2.1.4
  * @param array{filename:string,filepath:string,filesize:int,device:int,inode:int} $file_data Validated file information.
+ * @return array{handle:resource,filename:string,filesize:int} Opened download.
  */
-function esse_serve_file_download( array $file_data ): never {
+function esse_start_file_download( array $file_data ): array {
 	$opened_file = esse_open_validated_export_download( $file_data );
 	if ( is_wp_error( $opened_file ) ) {
 		esse_record_activity( 'Export download refused: ' . $opened_file->get_error_message() );
@@ -324,5 +322,20 @@ function esse_serve_file_download( array $file_data ): never {
 	esse_start_download_rate_limit();
 	esse_record_activity( 'Export downloaded: ' . $opened_file['filename'] );
 	esse_set_download_headers( $opened_file['filename'], $opened_file['filesize'] );
+
+	return $opened_file;
+}
+
+/**
+ * Serves a file download with exact opened-object validation, and ends the request.
+ *
+ * @since 2.0.0
+ * @param array{filename:string,filepath:string,filesize:int,device:int,inode:int} $file_data Validated file information.
+ * @SuppressWarnings("PHPMD.ExitExpression") The request ends when the file has been sent.
+ */
+function esse_serve_file_download( array $file_data ): never {
+	$opened_file = esse_start_file_download( $file_data );
 	esse_output_file_content( $opened_file['handle'], $opened_file['filename'], $opened_file['filesize'] );
+
+	exit;
 }
