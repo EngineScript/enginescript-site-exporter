@@ -4,6 +4,12 @@ Released sections describe their historical versions, including earlier tool
 results and security claims. They are not guarantees about the current build;
 see the current README and Security Policy for supported behavior and guidance.
 
+## 2.1.4 - Unreleased
+
+### Architecture
+
+- **Executable Identity Check**: The WP-CLI identity check no longer tests that `stat()` returned the device and inode fields, which it always does when it succeeds; Psalm 7.30 reports that test as dead code. A failed `stat()` is still refused. Behavior is unchanged.
+
 ## 2.1.3 - November 26, 2026
 
 ### Fixes
