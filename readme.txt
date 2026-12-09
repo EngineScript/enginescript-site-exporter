@@ -2,7 +2,7 @@
 Contributors: enginescript
 Tags: backup, export, migration, site export, database export
 Requires at least: 7.0
-Tested up to: 7.1
+Tested up to: 7.2
 Stable tag: 2.1.3
 Requires PHP: 8.3
 License: GPLv3 or later
@@ -120,6 +120,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 == Changelog ==
 
 Released entries describe their historical versions, including earlier tool results and security claims. They are not guarantees about the current build; see the current installation instructions and FAQs for supported behavior.
+
+= 2.1.4 - Unreleased =
+* **Architecture**: The WP-CLI identity check no longer tests for device and inode fields that a successful `stat()` always returns; a failed `stat()` is still refused, and behavior is unchanged
 
 = 2.1.3 =
 * **Fix**: `manifest.txt` records the site's stored addresses (the `home` and `siteurl` options) as `home_url` and `site_url`, in place of `home_url()` and `site_url()`, which take the scheme of the admin page and pass through plugin filters; the warning that neither `WP_HOME` nor `WP_SITEURL` is defined was removed, because EngineScript's importer reads the address from the manifest

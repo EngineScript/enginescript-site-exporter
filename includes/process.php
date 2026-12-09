@@ -162,7 +162,7 @@ function esse_wp_cli_has_safe_parent_directories( string $path ): bool {
 function esse_get_executable_identity( string $path ): array|WP_Error {
 	clearstatcache( true, $path );
 	$metadata = @stat( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A replacement race must return a bounded identity error without leaking the local path.
-	if ( false === $metadata || ! isset( $metadata['dev'], $metadata['ino'] ) ) {
+	if ( false === $metadata ) {
 		return new WP_Error( 'wp_cli_identity_failed', __( 'Could not verify the WP-CLI executable identity.', 'enginescript-site-exporter' ) );
 	}
 
