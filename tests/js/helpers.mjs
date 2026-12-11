@@ -18,8 +18,11 @@ export const page = JSON.parse(
 	execFileSync( 'php', [ '-d', 'display_errors=stderr', renderScript ], { encoding: 'utf8' } ),
 );
 
+/** Location of the script under test. */
+const sourceUrl = new URL( '../../js/admin.js', import.meta.url );
+
 /** The script under test. */
-export const source = readFileSync( new URL( '../../js/admin.js', import.meta.url ), 'utf8' );
+export const source = readFileSync( sourceUrl, 'utf8' );
 
 /**
  * Load the exporter page and run the admin script in it.
@@ -71,7 +74,8 @@ export async function loadPage( { archives = 0, confirmResult = true, html = nul
 		}
 	} );
 
-	new vm.Script( source, { filename: 'js/admin.js' } ).runInContext( dom.getInternalVMContext() );
+	// The file URL as its name lets coverage tools find the script, which is not imported but run here.
+	new vm.Script( source, { filename: sourceUrl.href } ).runInContext( dom.getInternalVMContext() );
 
 	const exportForm = document.querySelector( '.sse-export-form' );
 

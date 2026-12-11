@@ -64,6 +64,7 @@ composer run phpmd
 composer run psalm
 composer test
 npm test
+npm run test:coverage
 ```
 
 `composer run check-all` runs the PHP checks in one go.
@@ -72,7 +73,7 @@ npm test
 
 - **Unit tests** (`tests/unit`, run by `composer test`): PHPUnit tests that run without WordPress. `tests/bootstrap.php` defines stand-ins for the WordPress functions the plugin calls, and `tests/SseTestCase.php` is the base class of the unit tests. Code that needs a real database, a real WordPress filesystem object, scheduled events, or a child process is left to the integration tests.
 - **WordPress integration tests**: the compatibility workflow writes this suite into `tests/integration` on the runner and runs it against real WordPress versions. It is not kept in the repository.
-- **JavaScript tests** (`tests/js`, run by `npm test`): Node.js test runner tests for the admin script. `tests/js/render-admin-page.php` builds the page markup with the plugin's own PHP, and the real `js/admin.js` runs inside jsdom. PHP must be on the `PATH`.
+- **JavaScript tests** (`tests/js`, run by `npm test`): Node.js test runner tests for the admin script. `tests/js/render-admin-page.php` builds the page markup with the plugin's own PHP, and the real `js/admin.js` runs inside jsdom. PHP must be on the `PATH`. `npm run test:coverage` runs them with coverage of `js/admin.js`, fails below the line, branch, and function minimums in `package.json`, as CI does, and writes `coverage/lcov.info`.
 
 ## File Structure
 
@@ -185,7 +186,7 @@ function esse_example_function( string $input ): string {
    - Run PHPStan and Psalm for static analysis.
    - Run PHPMD for code quality checks.
    - Run the PHPUnit unit tests with `composer test`.
-   - Run the JavaScript tests with `npm test`.
+   - Run the JavaScript tests with `npm test`, and with coverage with `npm run test:coverage`.
    - Run the JavaScript, Markdown and CSS linters with `npm run lint:js`, `npm run lint:md` and `npm run lint:css`.
    - The lint job also runs yamllint, actionlint, zizmor, Ruff and mypy on the workflows and the scripts in `.github`; `.github/lint-requirements.txt` pins their versions.
    - The compatibility workflow on GitHub runs all of these, and the WordPress integration tests, on every push and pull request.
