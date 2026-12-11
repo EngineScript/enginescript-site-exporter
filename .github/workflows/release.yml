@@ -89,6 +89,7 @@ jobs:
              "Rector (PHP 8.3)",
              "JavaScript Tests (Node 24)",
              "Lint (Node 24)", "Unit Test Coverage (PHP 8.4)",
+             "Coverage Upload (Codacy)",
              ( ["8.3", "8.4", "8.5"][] as $php |
                ["7.0", "latest", "nightly"][] as $wp |
                "Test WordPress \($wp) with PHP \($php) (highest deps)" ),

@@ -11,7 +11,9 @@
     "lint:biome": "biome lint .",
     "lint:js": "eslint --config eslint.wordpress.config.mjs --max-warnings 0 .",
     "lint:md": "markdownlint-cli2",
-    "test": "node --test \"tests/js/**/*.test.mjs\""
+    "test": "node --test \"tests/js/**/*.test.mjs\"",
+    "pretest:coverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=js/admin.js --test-coverage-lines=96 --test-coverage-branches=85 --test-coverage-functions=95 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"tests/js/**/*.test.mjs\""
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
