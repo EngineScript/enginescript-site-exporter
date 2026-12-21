@@ -196,7 +196,7 @@ function esse_render_export_success_notice( array $notice ): void {
  *
  * @since 2.1.1
  * @param array|null $skipped Counters keyed by reason, or null when unknown.
- * @psalm-param array{unreadable:int,links:int,special:int,large:int,changed:int}|null $skipped
+ * @psalm-param array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int}|null $skipped
  * @return string[] Sentences to show; empty when nothing was left out.
  */
 function esse_get_skipped_entries_notice_lines( ?array $skipped ): array {
@@ -216,6 +216,10 @@ function esse_get_skipped_entries_notice_lines( ?array $skipped ): array {
 	if ( $skipped['special'] > 0 ) {
 		/* translators: %s: number of special files */
 		$left_out[] = sprintf( _n( '%s special file such as a socket or named pipe', '%s special files such as sockets or named pipes', $skipped['special'], 'enginescript-site-exporter' ), number_format_i18n( $skipped['special'] ) );
+	}
+	if ( $skipped['backslash'] > 0 ) {
+		/* translators: %s: number of files or directories */
+		$left_out[] = sprintf( _n( '%s file or directory with a backslash in its name', '%s files or directories with a backslash in their names', $skipped['backslash'], 'enginescript-site-exporter' ), number_format_i18n( $skipped['backslash'] ) );
 	}
 	if ( $skipped['large'] > 0 ) {
 		/* translators: %s: number of files */
@@ -632,10 +636,11 @@ function esse_show_success_notice( array $zip_result ): void {
 	if ( array_sum( $skipped ) > 0 ) {
 		esse_log(
 			sprintf(
-				'Entries left out of the files archive: %1$d unreadable, %2$d symbolic links, %3$d special files, %4$d over the size limit. Files that ended early while read: %5$d.',
+				'Entries left out of the files archive: %1$d unreadable, %2$d symbolic links, %3$d special files, %4$d with a backslash in the name, %5$d over the size limit. Files that ended early while read: %6$d.',
 				$skipped['unreadable'],
 				$skipped['links'],
 				$skipped['special'],
+				$skipped['backslash'],
 				$skipped['large'],
 				$skipped['changed']
 			),

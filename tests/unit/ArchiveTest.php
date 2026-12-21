@@ -232,6 +232,50 @@ final class ArchiveTest extends SseTestCase {
 		$this->assertSame( '', gzdecode( (string) file_get_contents( $archive ) ), 'Nothing is written for it.' );
 	}
 
+	/**
+	 * A name with a backslash is left out and counted, and the walk does not enter it.
+	 *
+	 * On POSIX the backslash is part of the name, but wp_normalize_path() makes it a separator,
+	 * so `a\..\..\etc\passwd` would turn into a path outside the site and a `..` member name.
+	 *
+	 * @return void
+	 */
+	public function test_an_entry_with_a_backslash_in_its_name_is_not_walked(): void {
+		$source = untrailingslashit( wp_normalize_path( $this->make_temporary_directory() ) );
+		$this->write( $source . '/readme.txt', 'Hello' );
+
+		$this->assertTrue( esse_should_walk_export_source_entry( new SplFileInfo( $source . '/readme.txt' ), $source ) );
+		$this->assertFalse( esse_should_walk_export_source_entry( new SplFileInfo( $source . '/wp-content/uploads/a\\..\\..\\..\\etc\\passwd' ), $source ) );
+		$this->assertFalse( esse_should_walk_export_source_entry( new SplFileInfo( $source . '/wp-content/cache\\x' ), $source ), 'A directory is not entered either.' );
+
+		$this->assertSame( 2, esse_get_skipped_export_entry_counts()['backslash'] );
+	}
+
+	/**
+	 * A file entry opens the path that passed the containment check, not a normalized form of it.
+	 *
+	 * @return void
+	 */
+	public function test_a_file_entry_opens_the_path_that_was_checked(): void {
+		$source  = untrailingslashit( wp_normalize_path( $this->make_temporary_directory() ) );
+		$archive = $this->export_dir . '/files.tar.gz';
+
+		// Windows cannot store a backslash in a name, so there the plain case is checked.
+		$name = 'Windows' === PHP_OS_FAMILY ? 'entry.txt' : 'a\\..\\entry.txt';
+		if ( 'Windows' !== PHP_OS_FAMILY ) {
+			mkdir( $source . '/a' );
+			$this->write( $source . '/entry.txt', 'Other' );
+		}
+		$this->write( $source . '/' . $name, 'Right' );
+
+		$handle = gzopen( $archive, 'wb6' );
+		$this->assertTrue( esse_write_tar_entry( $handle, new SplFileInfo( $source . '/' . $name ), $source, $archive ) );
+		gzclose( $handle );
+
+		$tar = (string) gzdecode( (string) file_get_contents( $archive ) );
+		$this->assertSame( 'Right', substr( $tar, 512, 5 ), 'The file that passed the check is the one in the archive.' );
+	}
+
 	public function test_projected_sizes_grow_with_the_input(): void {
 		$small = esse_get_projected_gzip_bytes( 10 );
 		$large = esse_get_projected_gzip_bytes( 10000 );

@@ -195,19 +195,20 @@ final class RequestAndLimitTest extends SseTestCase {
 	}
 
 	/**
-	 * Stored counts are accepted only when all five are whole, non-negative numbers.
+	 * Stored counts are accepted only when all six are whole, non-negative numbers.
 	 *
 	 * @return void
 	 */
 	public function test_skipped_entry_counts_are_all_or_nothing(): void {
 		$empty = esse_get_empty_skipped_export_entry_counts();
-		$this->assertSame( array( 'unreadable', 'links', 'special', 'large', 'changed' ), array_keys( $empty ) );
-		$this->assertSame( array( 0, 0, 0, 0, 0 ), array_values( $empty ) );
+		$this->assertSame( array( 'unreadable', 'links', 'special', 'backslash', 'large', 'changed' ), array_keys( $empty ) );
+		$this->assertSame( array( 0, 0, 0, 0, 0, 0 ), array_values( $empty ) );
 
 		$stored = array(
 			'unreadable' => '2',
 			'links'      => 1,
 			'special'    => 0,
+			'backslash'  => 0,
 			'large'      => 4,
 			'changed'    => 0,
 			'extra'      => 9,
@@ -217,6 +218,7 @@ final class RequestAndLimitTest extends SseTestCase {
 				'unreadable' => 2,
 				'links'      => 1,
 				'special'    => 0,
+				'backslash'  => 0,
 				'large'      => 4,
 				'changed'    => 0,
 			),
@@ -253,6 +255,7 @@ final class RequestAndLimitTest extends SseTestCase {
 			'unreadable' => 2,
 			'links'      => 1,
 			'special'    => 0,
+			'backslash'  => 0,
 			'large'      => 0,
 			'changed'    => 0,
 		);
@@ -262,6 +265,7 @@ final class RequestAndLimitTest extends SseTestCase {
 			'unreadable' => 1,
 			'links'      => 2,
 			'special'    => 1,
+			'backslash'  => 0,
 			'large'      => 1234,
 			'changed'    => 0,
 		);
@@ -269,6 +273,12 @@ final class RequestAndLimitTest extends SseTestCase {
 			array( 'Left out of the export: 1 unreadable file or directory, 2 symbolic links, 1 special file such as a socket or named pipe, and 1,234 files over the size limit.' ),
 			esse_get_skipped_entries_notice_lines( $counts )
 		);
+
+		$counts = array( 'backslash' => 1 ) + esse_get_empty_skipped_export_entry_counts();
+		$this->assertSame( array( 'Left out of the export: 1 file or directory with a backslash in its name.' ), esse_get_skipped_entries_notice_lines( $counts ) );
+
+		$counts = array( 'backslash' => 3 ) + esse_get_empty_skipped_export_entry_counts();
+		$this->assertSame( array( 'Left out of the export: 3 files or directories with a backslash in their names.' ), esse_get_skipped_entries_notice_lines( $counts ) );
 	}
 
 	/**
@@ -284,6 +294,7 @@ final class RequestAndLimitTest extends SseTestCase {
 			'unreadable' => 0,
 			'links'      => 0,
 			'special'    => 0,
+			'backslash'  => 0,
 			'large'      => 1,
 			'changed'    => 3,
 		);
