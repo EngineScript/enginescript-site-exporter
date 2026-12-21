@@ -526,6 +526,30 @@ function esse_chmod_private_path( string $path, int $mode ): bool {
 }
 
 /**
+ * Checks that the PHP process's effective user owns a path.
+ *
+ * A private mode alone does not make a directory private: when PHP runs as root, chmod also
+ * succeeds on a directory that another local user created, and that user keeps control of it.
+ * Without the posix extension the owner cannot be compared, and the check passes; the database
+ * step then refuses to run, because it needs the same extension.
+ *
+ * @since 2.1.4
+ * @param string $path Path to check, without following a final symbolic link.
+ * @return bool True when the path is owned by the effective user, or the owner cannot be compared.
+ * @SuppressWarnings("PHPMD.ErrorControlOperator")
+ */
+function esse_is_owned_by_current_process( string $path ): bool {
+	if ( ! function_exists( 'posix_geteuid' ) ) {
+		return true;
+	}
+
+	clearstatcache( true, $path );
+	$owner = @fileowner( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native numeric UID is required because WP_Filesystem_Direct::owner() reports root UID 0 as failure; a missing path fails closed.
+
+	return false !== $owner && posix_geteuid() === $owner;
+}
+
+/**
  * Applies and verifies private directory permissions.
  *
  * @since 2.1.1

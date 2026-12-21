@@ -81,13 +81,14 @@ function esse_initialize_export_resource_budget( int $selected_max_file_size = 0
  * Gets the zeroed counters for entries the files archive leaves out.
  *
  * @since 2.1.1
- * @return array{unreadable:int,links:int,special:int,large:int,changed:int} Counters keyed by reason.
+ * @return array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int} Counters keyed by reason.
  */
 function esse_get_empty_skipped_export_entry_counts(): array {
 	return [
 		'unreadable' => 0,
 		'links'      => 0,
 		'special'    => 0,
+		'backslash'  => 0,
 		'large'      => 0,
 		'changed'    => 0,
 	];
@@ -98,7 +99,7 @@ function esse_get_empty_skipped_export_entry_counts(): array {
  *
  * @since 2.1.1
  * @param mixed $skipped Untrusted request-local value.
- * @return array{unreadable:int,links:int,special:int,large:int,changed:int}|null Canonical counters, or null.
+ * @return array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int}|null Canonical counters, or null.
  */
 function esse_normalize_skipped_export_entry_counts( mixed $skipped ): ?array {
 	if ( ! is_array( $skipped ) ) {
@@ -123,7 +124,7 @@ function esse_normalize_skipped_export_entry_counts( mixed $skipped ): ?array {
  *
  * @since 2.1.1
  * @param string $reason Counter to raise.
- * @psalm-param 'unreadable'|'links'|'special'|'large'|'changed' $reason
+ * @psalm-param 'unreadable'|'links'|'special'|'backslash'|'large'|'changed' $reason
  */
 function esse_count_skipped_export_entry( string $reason ): void {
 	$budget = esse_get_export_resource_budget();
@@ -139,7 +140,7 @@ function esse_count_skipped_export_entry( string $reason ): void {
  * Gets the counters for entries the files archive left out so far.
  *
  * @since 2.1.1
- * @return array{unreadable:int,links:int,special:int,large:int,changed:int} Counters keyed by reason.
+ * @return array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int} Counters keyed by reason.
  */
 function esse_get_skipped_export_entry_counts(): array {
 	$budget = esse_get_export_resource_budget();
@@ -173,7 +174,7 @@ function esse_clear_export_resource_budget(): void {
  *
  * @since 2.1.1
  * @param mixed $budget Untrusted request-local global value.
- * @return array{started_at:float,entries:int,source_bytes:int,generated_paths:array<string,true>,max_file_size:int,skipped:array{unreadable:int,links:int,special:int,large:int,changed:int}}|null Canonical budget, or null.
+ * @return array{started_at:float,entries:int,source_bytes:int,generated_paths:array<string,true>,max_file_size:int,skipped:array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int}}|null Canonical budget, or null.
  */
 function esse_normalize_export_resource_budget( mixed $budget ): ?array {
 	if (
@@ -230,7 +231,7 @@ function esse_normalize_generated_export_paths( array $paths ): array {
  * Gets canonical request-local export resource accounting.
  *
  * @since 2.1.1
- * @return array{started_at:float,entries:int,source_bytes:int,generated_paths:array<string,true>,max_file_size:int,skipped:array{unreadable:int,links:int,special:int,large:int,changed:int}}|null Canonical budget, or null.
+ * @return array{started_at:float,entries:int,source_bytes:int,generated_paths:array<string,true>,max_file_size:int,skipped:array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int}}|null Canonical budget, or null.
  */
 function esse_get_export_resource_budget(): ?array {
 	return esse_normalize_export_resource_budget( $GLOBALS['esse_export_resource_budget'] ?? null );
@@ -241,7 +242,7 @@ function esse_get_export_resource_budget(): ?array {
  *
  * @since 2.1.1
  * @param array $budget Canonical export resource budget.
- * @psalm-param array{started_at:float,entries:int,source_bytes:int,generated_paths:array<string,true>,max_file_size:int,skipped:array{unreadable:int,links:int,special:int,large:int,changed:int}} $budget
+ * @psalm-param array{started_at:float,entries:int,source_bytes:int,generated_paths:array<string,true>,max_file_size:int,skipped:array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int}} $budget
  */
 function esse_set_export_resource_budget( array $budget ): void {
 	$GLOBALS['esse_export_resource_budget'] = $budget;
@@ -856,6 +857,12 @@ function esse_prepare_export_base_directory( string $export_base_dir ): true|WP_
 		return new WP_Error( 'export_dir_unsafe', __( 'The export directory exists but is not a safe private directory.', 'enginescript-site-exporter' ) );
 	}
 
+	// Checked before the chmod, so a directory that another user created is never changed.
+	if ( ! esse_is_owned_by_current_process( $export_base_dir ) ) {
+		esse_log( 'Rejected export base directory owned by another user: ' . $export_base_dir, 'security' );
+		return new WP_Error( 'export_dir_foreign_owner', __( 'The export directory belongs to another user, so it cannot be used safely. Remove it, or define WP_TEMP_DIR in wp-config.php as a private, writable directory, then try again.', 'enginescript-site-exporter' ) );
+	}
+
 	if ( ! esse_chmod_private_directory( $export_base_dir ) ) {
 		esse_log( 'Failed to enforce private permissions on export base directory: ' . $export_base_dir, 'security' );
 		return new WP_Error( 'export_dir_permissions_failed', __( 'Could not secure the export directory permissions.', 'enginescript-site-exporter' ) );
@@ -892,7 +899,7 @@ function esse_create_private_export_directory( string $export_base_dir ): string
 
 		clearstatcache( true, $export_dir );
 
-		if ( ! $filesystem->is_dir( $export_dir ) || is_link( $export_dir ) || ! esse_is_path_within_directory( $export_dir, $export_base_dir ) ) {
+		if ( ! $filesystem->is_dir( $export_dir ) || is_link( $export_dir ) || ! esse_is_path_within_directory( $export_dir, $export_base_dir ) || ! esse_is_owned_by_current_process( $export_dir ) ) {
 			esse_log( 'Rejected unsafe private export directory after creation: ' . $export_dir, 'security' );
 			if ( $filesystem->is_dir( $export_dir ) && ! is_link( $export_dir ) ) {
 				$filesystem->delete( $export_dir, false, 'd' );

@@ -122,6 +122,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 Released entries describe their historical versions, including earlier tool results and security claims. They are not guarantees about the current build; see the current installation instructions and FAQs for supported behavior.
 
 = 2.1.4 - Unreleased =
+* **Security**: The files archive leaves out files and directories whose names contain a backslash, and the success notice counts them; on Linux such a name, like `a\..\..\etc\passwd`, could put a readable file from outside the WordPress directory into the archive, because the backslash was turned into a path separator after the containment check
+* **Security**: An existing export directory that another user owns is refused before its permissions are changed, so a local user cannot keep access to the export directory when PHP runs as root
 * **Architecture**: The WP-CLI identity check no longer tests for device and inode fields that a successful `stat()` always returns; a failed `stat()` is still refused, and behavior is unchanged
 
 = 2.1.3 =

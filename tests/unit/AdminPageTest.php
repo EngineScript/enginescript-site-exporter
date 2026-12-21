@@ -337,6 +337,7 @@ final class AdminPageTest extends SseTestCase {
 					'unreadable' => 1,
 					'links'      => 0,
 					'special'    => 0,
+					'backslash'  => 0,
 					'large'      => 2,
 					'changed'    => 0,
 				),

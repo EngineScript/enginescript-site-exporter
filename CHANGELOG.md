@@ -6,6 +6,11 @@ see the current README and Security Policy for supported behavior and guidance.
 
 ## 2.1.4 - Unreleased
 
+### Security
+
+- **File Names With a Backslash**: The files archive now leaves out any file or directory whose name contains a backslash, and the success notice counts them. On Linux a backslash is an ordinary character in a file name, but the exporter turned it into a path separator after it had checked that the file was inside the WordPress directory. A file named like `a\..\..\etc\passwd` next to a directory `a` could then put a readable file from outside the WordPress directory into the archive, under a member name with `..` steps. Creating such a file needs write access inside the WordPress directory. Each file is now also opened by the path that passed the check.
+- **Export Directory Owner**: The exporter now refuses an existing export base directory that another user owns, before it changes its permissions, and checks the owner of each new export directory. When PHP runs as root, `chmod` succeeds on another user's directory, so a local user who created the directory in a shared temporary directory first could have kept access to the database dump. The check needs the PHP `posix` extension, which the database export already requires.
+
 ### Architecture
 
 - **Executable Identity Check**: The WP-CLI identity check no longer tests that `stat()` returned the device and inode fields, which it always does when it succeeds; Psalm 7.30 reports that test as dead code. A failed `stat()` is still refused. Behavior is unchanged.

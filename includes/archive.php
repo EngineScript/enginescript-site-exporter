@@ -880,6 +880,16 @@ function esse_get_export_relative_path( SplFileInfo $file_info, string $source_p
  * @return bool True to keep the entry, false to skip it and everything below it.
  */
 function esse_should_walk_export_source_entry( SplFileInfo $file_info, string $source_path ): bool {
+	// On POSIX a backslash is an ordinary name character, but wp_normalize_path() turns it into a
+	// separator. A name such as `a\..\..\x` would then become a different path, and a `..` member
+	// name, after the containment check, so the entry and everything below it are left out. The
+	// walk's own path is read, because the file name alone is split at backslashes on some systems.
+	if ( str_contains( substr( $file_info->getPathname(), strlen( $source_path ) ), '\\' ) ) {
+		esse_count_skipped_export_entry( 'backslash' );
+		esse_log( 'Skipping entry with a backslash in its name: ' . $file_info->getPathname(), 'warning' );
+		return false;
+	}
+
 	if ( $file_info->isLink() ) {
 		esse_count_skipped_export_entry( 'links' );
 		esse_log( 'Skipping symbolic link during export: ' . $file_info->getPathname(), 'warning' );
@@ -970,7 +980,8 @@ function esse_write_tar_entry( $archive_handle, SplFileInfo $file_info, string $
 		return true;
 	}
 
-	return esse_write_tar_file_entry( $archive_handle, wp_normalize_path( $real_path ), $relative_path, $archive_path );
+	// Open the path in the form that passed the containment check, not a normalized form of it.
+	return esse_write_tar_file_entry( $archive_handle, $real_path, $relative_path, $archive_path );
 }
 
 /**
