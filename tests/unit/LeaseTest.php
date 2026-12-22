@@ -196,6 +196,22 @@ final class LeaseTest extends SseTestCase {
 		$this->assertStringContainsString( 'Removed an invalid stored export lease.', serialize( $GLOBALS['sse_test']['options'] ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Searching the stored log.
 	}
 
+	public function test_the_lock_name_depends_on_the_salts_the_table_and_the_network(): void {
+		$name = esse_get_export_lease_lock_name( 'wp_options', 0 );
+
+		$this->assertSame( $name, esse_get_export_lease_lock_name( 'wp_options', 0 ), 'The name is stable.' );
+		$this->assertMatchesRegularExpression( '/^sse:[a-f0-9]{32,60}$/', $name, 'MySQL refuses a name of more than 64 characters.' );
+		$this->assertNotSame( $name, esse_get_export_lease_lock_name( 'other_options', 0 ) );
+		$this->assertNotSame( $name, esse_get_export_lease_lock_name( 'wp_options', 1 ) );
+
+		// The name used before 2.1.4 held no secret, so another database account could work it out.
+		$this->assertNotSame( 'sse:' . substr( hash( 'sha256', 'wp_options:0:sse_export_lease' ), 0, 48 ), $name );
+
+		$GLOBALS['sse_test']['uuids'] = array( self::OWNER );
+		esse_acquire_export_lease();
+		$this->assertSame( array( $name ), $this->database->released_locks );
+	}
+
 	public function test_acquire_fails_when_the_lock_is_busy(): void {
 		$this->database->lock_result = 0;
 

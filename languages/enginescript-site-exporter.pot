@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-21T08:23:47+00:00\n"
+"POT-Creation-Date: 2026-12-22T05:02:50+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: enginescript-site-exporter\n"
@@ -327,7 +327,7 @@ msgstr ""
 
 #: includes/archive.php:443
 #: includes/archive.php:458
-#: includes/archive.php:856
+#: includes/archive.php:861
 msgid "The WordPress files archive was not created."
 msgstr ""
 
@@ -372,13 +372,13 @@ msgid "Could not create the ZIP file %s."
 msgstr ""
 
 #. translators: %s: error message
-#: includes/archive.php:849
+#: includes/archive.php:854
 #, php-format
 msgid "The files archive could not be completed: %s"
 msgstr ""
 
 #. translators: %s: file path
-#: includes/archive.php:1212
+#: includes/archive.php:1217
 #, php-format
 msgid "Could not add a file to the archive: %s"
 msgstr ""
@@ -479,13 +479,13 @@ msgid "The export source exceeds the configured aggregate size limit."
 msgstr ""
 
 #: includes/export.php:556
-#: includes/lease.php:314
-#: includes/lease.php:348
-#: includes/lease.php:354
-#: includes/lease.php:607
+#: includes/lease.php:332
+#: includes/lease.php:366
+#: includes/lease.php:372
 #: includes/lease.php:625
-#: includes/lease.php:634
-#: includes/lease.php:657
+#: includes/lease.php:643
+#: includes/lease.php:652
+#: includes/lease.php:675
 msgid "The export lost its lock, so it was stopped."
 msgstr ""
 
@@ -524,6 +524,7 @@ msgid "Could not create the export directory. Please verify filesystem permissio
 msgstr ""
 
 #: includes/export.php:857
+#: includes/security.php:315
 msgid "The export directory exists but is not a safe private directory."
 msgstr ""
 
@@ -555,15 +556,15 @@ msgstr ""
 msgid "Could not secure the permissions of the database export file."
 msgstr ""
 
-#: includes/helpers.php:364
+#: includes/helpers.php:366
 msgid "Could not determine a private temporary directory for exports."
 msgstr ""
 
-#: includes/helpers.php:672
+#: includes/helpers.php:693
 msgid "Could not initialize the WordPress Filesystem API."
 msgstr ""
 
-#: includes/helpers.php:678
+#: includes/helpers.php:699
 msgid "This server does not provide the direct filesystem access required for secure exports."
 msgstr ""
 
@@ -572,9 +573,9 @@ msgstr ""
 #: includes/lease.php:138
 #: includes/lease.php:166
 #: includes/lease.php:171
-#: includes/lease.php:266
-#: includes/lease.php:467
-#: includes/lease.php:560
+#: includes/lease.php:284
+#: includes/lease.php:485
+#: includes/lease.php:578
 msgid "The export state could not be verified, so the export was not started."
 msgstr ""
 
@@ -586,15 +587,15 @@ msgstr ""
 msgid "The export state is invalid, so the export was not started."
 msgstr ""
 
-#: includes/lease.php:272
+#: includes/lease.php:290
 msgid "The export state is busy or unavailable. Please try again."
 msgstr ""
 
-#: includes/lease.php:554
+#: includes/lease.php:572
 msgid "An export process is already running. Please wait for it to complete before starting a new one."
 msgstr ""
 
-#: includes/lease.php:618
+#: includes/lease.php:636
 msgid "The lock of the export expired, so the export was stopped."
 msgstr ""
 
@@ -674,6 +675,6 @@ msgstr ""
 msgid "This export has expired or was deleted. Create a new export."
 msgstr ""
 
-#: includes/security.php:315
+#: includes/security.php:320
 msgid "Invalid file path."
 msgstr ""

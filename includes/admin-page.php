@@ -249,9 +249,9 @@ function esse_get_skipped_entries_notice_lines( ?array $skipped ): array {
  * @return array<int,array{filename:string,export_dir_name:string,size:int,modified:int}> Archives, newest first.
  */
 function esse_get_listable_export_archives(): array {
-	$export_dir = esse_get_export_directory_path();
+	$export_dir = esse_get_export_cleanup_directory();
 	$filesystem = esse_get_filesystem();
-	if ( is_wp_error( $export_dir ) || is_wp_error( $filesystem ) || ! $filesystem->is_dir( $export_dir ) ) {
+	if ( '' === $export_dir || is_wp_error( $filesystem ) ) {
 		return [];
 	}
 

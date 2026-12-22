@@ -310,6 +310,11 @@ function esse_validate_export_file_path( string $filename, string $export_dir_na
 		return new WP_Error( 'export_expired', __( 'This export has expired or was deleted. Create a new export.', 'enginescript-site-exporter' ) );
 	}
 
+	// A base that is a link or belongs to another user could hold a planted archive.
+	if ( ! esse_is_trusted_export_base( $export_dir ) ) {
+		return new WP_Error( 'export_dir_unsafe', __( 'The export directory exists but is not a safe private directory.', 'enginescript-site-exporter' ) );
+	}
+
 	// Validate the file path is within our export directory.
 	if ( ! esse_validate_filepath( $file_path, $export_dir ) ) {
 		return new WP_Error( 'invalid_path', __( 'Invalid file path.', 'enginescript-site-exporter' ) );

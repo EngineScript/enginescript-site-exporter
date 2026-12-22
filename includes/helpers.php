@@ -351,9 +351,11 @@ function esse_is_engine_script_archive_filename( string $filename ): bool {
  * can set WP_TEMP_DIR to a private writable location.
  *
  * The directory name ends in a value derived from this installation's secret
- * salts and its path. Another local user cannot predict or pre-create it, two
- * installations never share it, and a clone of the site in another directory
- * gets its own even though it keeps the same salts.
+ * salts and its path. Two installations never share it, and a clone of the site
+ * in another directory gets its own even though it keeps the same salts. The name
+ * never changes, so another local user who saw it in a shared temporary directory
+ * can create it again once it is gone. Check a directory at this path with
+ * esse_is_trusted_export_base() before reading it or deleting anything in it.
  *
  * @since 2.0.0
  * @return string|WP_Error Export directory path on success, WP_Error on failure.
@@ -544,9 +546,28 @@ function esse_is_owned_by_current_process( string $path ): bool {
 	}
 
 	clearstatcache( true, $path );
-	$owner = @fileowner( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native numeric UID is required because WP_Filesystem_Direct::owner() reports root UID 0 as failure; a missing path fails closed.
+	// lstat() and not fileowner(), which follows a link and would report the owner of its target.
+	$metadata = @lstat( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native numeric UID is required because WP_Filesystem_Direct::owner() reports root UID 0 as failure; a missing path fails closed.
 
-	return false !== $owner && posix_geteuid() === $owner;
+	return false !== $metadata && posix_geteuid() === $metadata['uid'];
+}
+
+/**
+ * Checks that an export base directory can be read from and deleted in.
+ *
+ * In a shared temporary directory another local user can create the base while the real one is
+ * absent. An archive in it could then be offered as an export of this site, and its owner could
+ * replace a directory with a link while it is being deleted. Nobody else can replace or change a
+ * private directory that this process owns.
+ *
+ * @since 2.1.4
+ * @param string $directory Export base directory path.
+ * @return bool True when it is a real directory, not a link, and the effective user owns it.
+ */
+function esse_is_trusted_export_base( string $directory ): bool {
+	clearstatcache( true, $directory );
+
+	return ! is_link( $directory ) && is_dir( $directory ) && esse_is_owned_by_current_process( $directory );
 }
 
 /**

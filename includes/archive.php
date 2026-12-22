@@ -733,7 +733,8 @@ function esse_discard_combined_zip( ZipArchive $zip, string $zip_path ): void {
  *
  * A symbolic link is removed as a link. Its target is never entered, so a link
  * planted inside an export directory cannot make cleanup delete anything
- * outside it.
+ * outside it. Nothing is deleted below a base directory that another user owns,
+ * because that user could swap a directory for a link while it is deleted.
  *
  * @since 2.0.0
  * @param string      $directory      Directory to delete.
@@ -753,13 +754,17 @@ function esse_delete_directory_tree( string $directory, ?string $base_directory 
 		return false;
 	}
 
-	if ( is_link( $directory ) ) {
-		return wp_delete_file( $directory );
+	clearstatcache( true, $directory );
+	if ( ! is_link( $directory ) && ! $filesystem->exists( $directory ) ) {
+		return true;
 	}
 
-	clearstatcache( true, $directory );
-	if ( ! $filesystem->exists( $directory ) ) {
-		return true;
+	if ( ! esse_is_trusted_export_base( $export_dir ) ) {
+		return false;
+	}
+
+	if ( is_link( $directory ) ) {
+		return wp_delete_file( $directory );
 	}
 
 	if ( ! $filesystem->is_dir( $directory ) || ! esse_is_path_within_directory( $directory, $export_dir ) ) {

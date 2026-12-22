@@ -124,6 +124,10 @@ Released entries describe their historical versions, including earlier tool resu
 = 2.1.4 - Unreleased =
 * **Security**: The files archive leaves out files and directories whose names contain a backslash, and the success notice counts them; on Linux such a name, like `a\..\..\etc\passwd`, could put a readable file from outside the WordPress directory into the archive, because the backslash was turned into a path separator after the containment check
 * **Security**: An existing export directory that another user owns is refused before its permissions are changed, so a local user cannot keep access to the export directory when PHP runs as root
+* **Security**: The archive list, downloads, deletions, cleanup, recovery, deactivation, and uninstall also refuse an export directory that is a symbolic link or that another user owns; in a shared temporary directory, a local user could recreate the directory to have a planted archive offered as an export, or lead cleanup to delete files outside it. WordPress cron and WP-CLI must run as the website's own user, not root, to delete its exports
+* **Security**: The owner check reads the owner of the path itself, not of a symbolic link's target
+* **Security**: The name of the database lock that guards the start of an export depends on the site's secret salts and database name, so another account on the same database server cannot work it out and block exports
+* **Documentation**: The README no longer says that another local user cannot predict the export directory's name, and recommends a private `WP_TEMP_DIR` on a server with other local users
 * **Architecture**: The WP-CLI identity check no longer tests for device and inode fields that a successful `stat()` always returns; a failed `stat()` is still refused, and behavior is unchanged
 
 = 2.1.3 =

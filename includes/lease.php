@@ -254,6 +254,24 @@ function esse_add_export_lease_option( array $lease ): bool {
 }
 
 /**
+ * Gets the name of the database mutex that guards lease creation.
+ *
+ * Lock names are shared by the whole database server. The secret salts keep another account on
+ * that server from working out the name and holding the lock, and the database name keeps a clone
+ * with the same salts apart.
+ *
+ * @since 2.1.4
+ * @param string $table    Table that stores the lease.
+ * @param int    $scope_id Network ID, or 0 on a single site.
+ * @return string Lock name, within the 64 characters that MySQL accepts.
+ */
+function esse_get_export_lease_lock_name( string $table, int $scope_id ): string {
+	$database_name = defined( 'DB_NAME' ) ? esse_normalize_string_value( constant( 'DB_NAME' ) ) : '';
+
+	return 'sse:' . substr( esse_normalize_string_value( wp_hash( implode( '|', [ 'sse-export-lock', $database_name, $table, (string) $scope_id, esse_get_export_lease_option_name() ] ) ) ), 0, 48 );
+}
+
+/**
  * Acquires a short database mutex for atomic lease creation.
  *
  * @since 2.1.1
@@ -266,7 +284,7 @@ function esse_acquire_export_lease_repository_lock(): string|WP_Error {
 		return is_wp_error( $repository ) ? $repository : new WP_Error( 'export_lease_storage_unavailable', __( 'The export state could not be verified, so the export was not started.', 'enginescript-site-exporter' ) );
 	}
 
-	$lock_name = 'sse:' . substr( hash( 'sha256', $repository['table'] . ':' . $repository['scope_id'] . ':' . esse_get_export_lease_option_name() ), 0, 48 );
+	$lock_name = esse_get_export_lease_lock_name( $repository['table'], $repository['scope_id'] );
 	$query     = esse_normalize_string_value( $database->prepare( 'SELECT GET_LOCK(%s, %d)', $lock_name, 5 ) );
 	if ( '' === $query || '1' !== (string) $database->get_var( $query ) ) {
 		return new WP_Error( 'export_lease_lock_unavailable', __( 'The export state is busy or unavailable. Please try again.', 'enginescript-site-exporter' ) );
