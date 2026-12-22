@@ -11,6 +11,8 @@
 	// biome-ignore lint/suspicious/noRedundantUseStrict: WordPress loads this file as a classic script, not a module, so the directive is needed.
 	'use strict';
 
+	const STATUS_INTERVAL = 5000;
+
 	function handleDeleteSubmit( event ) {
 		const confirmMessage = event.currentTarget?.dataset?.sseConfirmMessage;
 
@@ -29,7 +31,7 @@
 		}
 	}
 
-	// An export can run for minutes. Send it once, and say that it is running.
+	// Send the export form once, and say that the export is starting.
 	function handleExportSubmit( event ) {
 		const form = event.currentTarget;
 
@@ -71,6 +73,44 @@
 			}
 		} );
 	}
+
+	// Ask for the state of the running export until it has ended, then show the result.
+	async function pollExportStatus( panel ) {
+		let status = null;
+
+		try {
+			const response = await globalThis.fetch( panel.dataset.sseStatusUrl, {
+				credentials: 'same-origin',
+				cache: 'no-store',
+			} );
+
+			// The login or the page's nonce has expired: only a new page load can help.
+			if ( response.status === 400 || response.status === 403 ) {
+				return;
+			}
+
+			status = ( await response.json() )?.data;
+		} catch {
+			// A failed request says nothing about the export; ask again.
+		}
+
+		if ( status?.running === false ) {
+			globalThis.location.reload();
+			return;
+		}
+
+		const text = panel.querySelector( '.sse-export-status' );
+		// Writing the same text again would make a screen reader repeat it.
+		if ( text && status?.message && text.textContent !== status.message ) {
+			text.textContent = status.message;
+		}
+
+		globalThis.setTimeout( pollExportStatus, STATUS_INTERVAL, panel );
+	}
+
+	document.querySelectorAll( '.sse-export-progress' ).forEach( ( panel ) => {
+		globalThis.setTimeout( pollExportStatus, STATUS_INTERVAL, panel );
+	} );
 
 	document.querySelectorAll( '.sse-confirm-delete' ).forEach( ( form ) => {
 		form.addEventListener( 'submit', handleDeleteSubmit );

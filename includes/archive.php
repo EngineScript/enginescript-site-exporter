@@ -176,6 +176,7 @@ function esse_build_engine_script_bundle( array $database_file, array $bundle_pa
 		return $lease_check;
 	}
 
+	esse_report_export_step( 'files' );
 	$file_result = esse_create_wordpress_files_archive( $bundle_paths['files_archive_path'] );
 	if ( is_wp_error( $file_result ) ) {
 		return $file_result;
@@ -196,6 +197,7 @@ function esse_build_engine_script_bundle( array $database_file, array $bundle_pa
 		return $lease_check;
 	}
 
+	esse_report_export_step( 'bundle' );
 	$zip_result = esse_create_combined_engine_script_zip( $bundle_paths );
 	if ( is_wp_error( $zip_result ) ) {
 		return $zip_result;

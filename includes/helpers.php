@@ -187,7 +187,7 @@ function esse_prune_expired_stored_logs(): int {
  * @return string Sanitized, bounded message.
  */
 function esse_sanitize_stored_log_message( string $message ): string {
-	$known_paths = [ ABSPATH, get_temp_dir() ];
+	$known_paths = [ ABSPATH, get_temp_dir(), esse_get_export_temp_directory() ];
 	foreach ( $known_paths as $known_path ) {
 		if ( '' !== $known_path ) {
 			$message = str_replace( [ $known_path, wp_normalize_path( $known_path ) ], '[path]/', $message );
@@ -343,6 +343,47 @@ function esse_is_engine_script_archive_filename( string $filename ): bool {
 }
 
 /**
+ * Gets the option name of the recorded temporary directory.
+ *
+ * @since 2.1.4
+ * @return string Option name.
+ */
+function esse_get_export_temp_directory_option_name(): string {
+	return 'sse_export_temp_dir';
+}
+
+/**
+ * Gets the temporary directory that holds the export directory.
+ *
+ * PHP on the command line can be configured with another temporary directory than the website. A
+ * background export, and WordPress cron run by a system cron job, therefore use the directory that
+ * the website recorded. Only the parent directory is recorded; the checks of the export directory
+ * itself apply as always.
+ *
+ * @since 2.1.4
+ * @return string Directory path, or an empty string when none is known.
+ */
+function esse_get_export_temp_directory(): string {
+	if ( 'cli' === PHP_SAPI && ! defined( 'WP_TEMP_DIR' ) ) {
+		$recorded = esse_normalize_string_value( get_network_option( get_current_network_id(), esse_get_export_temp_directory_option_name(), '' ) );
+		if ( '' !== $recorded && is_dir( $recorded ) ) {
+			return $recorded;
+		}
+	}
+
+	return get_temp_dir();
+}
+
+/**
+ * Records the temporary directory of the website for command line processes.
+ *
+ * @since 2.1.4
+ */
+function esse_record_export_temp_directory(): void {
+	update_network_option( get_current_network_id(), esse_get_export_temp_directory_option_name(), esse_get_export_temp_directory() );
+}
+
+/**
  * Gets the private export directory path.
  *
  * Exports contain a full database dump and site files, so they should not live
@@ -361,7 +402,7 @@ function esse_is_engine_script_archive_filename( string $filename ): bool {
  * @return string|WP_Error Export directory path on success, WP_Error on failure.
  */
 function esse_get_export_directory_path(): string|WP_Error {
-	$temp_dir = get_temp_dir();
+	$temp_dir = esse_get_export_temp_directory();
 	if ( '' === $temp_dir ) {
 		return new WP_Error( 'temp_dir_unavailable', __( 'Could not determine a private temporary directory for exports.', 'enginescript-site-exporter' ) );
 	}

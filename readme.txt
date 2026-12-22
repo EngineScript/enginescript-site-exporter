@@ -18,9 +18,10 @@ Key features:
 * One-Click Export: Start a site export from the WordPress admin page
 * EngineScript Archive Format: Creates the combined ZIP format accepted by EngineScript's current vhost-import.sh
 * Database Export: Includes a gzip-compressed database dump in your export
-* Automatic Cleanup: Schedules export deletion for 5 minutes after creation
+* Automatic Cleanup: Schedules export deletion for 2 hours after creation
 * Secure Downloads: All exports use WordPress security tokens for protected access
-* WP-CLI Integration: Requires WP-CLI for efficient database exports
+* Background Export: Runs apart from the web request, so request time limits do not stop a long export
+* WP-CLI Integration: Requires WP-CLI, which runs the export and dumps the database
 * Export Management: Download or manually delete export files as needed
 * EngineScript Import Compatibility: Produces the archive layout used by EngineScript's import tools
 
@@ -43,11 +44,11 @@ The downloaded ZIP is named `<site>_enginescript_site_export_<timestamp>.zip`.
 1. Upload the plugin files to the `/wp-content/plugins/enginescript-site-exporter` directory, or install the plugin through the WordPress plugins screen directly.
 2. Activate the plugin through the 'Plugins' screen in WordPress.
 3. On a single-site installation, navigate to Tools → Site Exporter. On multisite, use Settings → Site Exporter in Network Admin.
-4. Click the "Export Site" button to create a site archive.
+4. Click the "Export Site" button to create a site archive. The export runs in the background, and the page shows when it has ended.
 
 Exports require 64-bit PHP 8.3 or higher with ZipArchive and gzip (zlib) support, plus direct local filesystem access through the WordPress Filesystem API and a private writable temporary directory outside every web-served directory (the WordPress directory, the content and uploads directories, and the document root).
 
-Database exports require a POSIX host with PHP's POSIX functions, trusted `setsid` and `sh` executables in `/usr/bin` or `/bin`, and WP-CLI at a trusted configured path. These prerequisites let the exporter stop the complete WP-CLI/database-client process group on failure, on timeout, or when the PHP process is killed; unsupported hosts fail closed before process launch.
+Exports also require a POSIX host with PHP's POSIX functions, trusted `setsid` and `sh` executables in `/usr/bin` or `/bin`, and WP-CLI at a trusted configured path. These prerequisites let the exporter stop the complete WP-CLI/database-client process group on failure, on timeout, or when the export process is killed; unsupported hosts fail closed before process launch.
 
 == Frequently Asked Questions ==
 
@@ -59,7 +60,11 @@ An export contains the whole site: every eligible file under the WordPress direc
 
 = How large of a site can I export? =
 
-Default limits are 250,000 source entries, 50 GiB of source data, 100 GiB of generated files, 30 minutes of processing time, and a 1 GiB free-disk reserve. Entries that the files archive leaves out do not count as source entries, but the time and free-disk limits also apply while it passes over them. Server administrators can tune the export filters; hosting limits may stop work earlier. The per-file size selector does not disable these overall limits.
+Default limits are 250,000 source entries, 50 GiB of source data, 100 GiB of generated files, 30 minutes of processing time, and a 1 GiB free-disk reserve. Entries that the files archive leaves out do not count as source entries, but the time and free-disk limits also apply while it passes over them. Server administrators can tune the export filters. The per-file size selector does not disable these overall limits.
+
+= Do I have to keep the page open during an export? =
+
+No. The export runs in the background, in a WP-CLI process of its own, so the time limits that the web server and PHP set for a request do not stop it. The page shows the current step and reloads when the export has ended. You can close the page and come back later. If the process is stopped, for example by a server restart, the page says so, the unfinished files are removed, and you can start a new export.
 
 = Where are the export files stored? =
 
@@ -70,7 +75,7 @@ Each export is written inside a random private child directory with private file
 
 = When are export files deleted? =
 
-The plugin schedules deletion for 5 minutes after creation to reduce the time sensitive data remains on the server. Actual deletion depends on WordPress cron running successfully, so it may occur later. Download the archive promptly and delete it manually when finished. If `DISABLE_WP_CRON` is enabled, configure an external cron runner. Deactivating the plugin deletes every export at once, because an inactive plugin can no longer delete them.
+The plugin schedules deletion for 2 hours after creation, which leaves time to notice that a long export has finished and to download it, but limits how long sensitive data remains on the server. Actual deletion depends on WordPress cron running successfully, so it may occur later. Download the archive promptly and delete it manually when finished. If `DISABLE_WP_CRON` is enabled, configure an external cron runner. Deactivating the plugin deletes every export at once, because an inactive plugin can no longer delete them.
 
 = Can I create multiple exports? =
 
@@ -102,7 +107,7 @@ Absolutely. The plugin does not require an EngineScript server; it creates an ar
 
 = Will this work on shared hosting environments? =
 
-It can, provided the host meets the PHP, POSIX process-supervision, WP-CLI, and private temporary-directory requirements above. Hosts that disable the required process functions or do not provide a trusted `setsid` executable are not supported for database exports. Large sites may also encounter host-specific memory or storage limits.
+It can, provided the host meets the PHP, POSIX process-supervision, WP-CLI, and private temporary-directory requirements above. Hosts that disable the required process functions or do not provide a trusted `setsid` executable are not supported. Large sites may also encounter host-specific memory or storage limits.
 
 == License ==
 
@@ -126,6 +131,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 Released entries describe their historical versions, including earlier tool results and security claims. They are not guarantees about the current build; see the current installation instructions and FAQs for supported behavior.
 
 = 2.1.4 - Unreleased =
+* **Feature**: The export runs in the background, in a WP-CLI process of its own, so the web server's and PHP's request time limits no longer stop the export of a large site. The page shows the current step and reloads when the export has ended; it can be closed in the meantime
+* **Change**: A finished export is deleted 2 hours after its creation, no longer after 5 minutes, so that there is time to notice and download it
+* **Fix**: An export whose process was killed is noticed at the next page view: the page says so, the files are removed, and a new export can start at once
+* **Fix**: Scheduled deletion works when a system cron job runs WordPress cron and command-line PHP uses another temporary directory than the website; before, the export stayed on the server
 * **Fix**: The database dump no longer locks the tables, so visitors can place orders, comment, and log in while a large site is exported. InnoDB tables are read from one consistent snapshot; changes made during the dump to tables of another type, such as MyISAM, can be partly included
 * **Security**: The files archive leaves out files and directories whose names contain a backslash, and the success notice counts them; on Linux such a name, like `a\..\..\etc\passwd`, could put a readable file from outside the WordPress directory into the archive, because the backslash was turned into a path separator after the containment check
 * **Security**: An existing export directory that another user owns is refused before its permissions are changed, so a local user cannot keep access to the export directory when PHP runs as root

@@ -20,9 +20,10 @@ EngineScript Site Exporter lets authorized WordPress administrators export the d
 - **One-Click Export**: Start a site export from the WordPress admin page
 - **EngineScript Archive Format**: Creates the combined ZIP format accepted by EngineScript's current `vhost-import.sh`
 - **Database Export**: Includes a gzip-compressed database dump in your export
-- **Automatic Cleanup**: Schedules export deletion for 5 minutes after creation
+- **Automatic Cleanup**: Schedules export deletion for 2 hours after creation
 - **Secure Downloads**: All exports use WordPress security tokens for protected access
-- **WP-CLI Integration**: Requires WP-CLI for efficient database exports
+- **Background Export**: Runs apart from the web request, so request time limits do not stop a long export
+- **WP-CLI Integration**: Requires WP-CLI, which runs the export and dumps the database
 - **Export Management**: Download or manually delete export files as needed
 - **EngineScript Import Compatibility**: Produces the archive layout used by EngineScript's import tools
 
@@ -59,14 +60,14 @@ The downloaded ZIP is named `<site>_enginescript_site_export_<timestamp>.zip`.
 
 1. On a single-site installation, navigate to Tools → Site Exporter. On multisite, use Settings → Site Exporter in Network Admin
 2. Click the "Export Site" button
-3. Wait for the export process to complete
+3. The export runs in the background. The page shows its current step and reloads when it has ended; you can close the page in the meantime
 4. When finished, use the "Download Export File" button in the list of available exports to save your backup
 
 ### Managing Export Files
 
 - **Download**: Click the "Download Export File" button next to any export
 - **Delete**: Click "Delete Export File" to remove an export you no longer need
-- **Auto-Cleanup**: Deletion is scheduled for 5 minutes after creation and runs when WordPress cron processes the event
+- **Auto-Cleanup**: Deletion is scheduled for 2 hours after creation and runs when WordPress cron processes the event
 - **Recent Activity**: The page lists recent exports, downloads, deletions, errors, and security events
 - **Multisite**: Activate the plugin for the whole network; it cannot be activated on a single site of a network
 - **Deactivation and Deletion**: Deactivating the plugin deletes every export archive and scheduled event. Deleting it also removes its stored records and its export directory
@@ -77,8 +78,8 @@ The downloaded ZIP is named `<site>_enginescript_site_export_<timestamp>.zip`.
 - 64-bit PHP 8.3 or higher with ZipArchive and gzip (zlib) support
 - Direct local filesystem access through the WordPress Filesystem API
 - Write access to a private WordPress temporary directory. If your host's temp directory is inside a web-served directory (the WordPress directory, the content or uploads directory, or the document root), define `WP_TEMP_DIR` as a private writable path outside the web root. The plugin does not fall back to the uploads directory.
-- WP-CLI installed at `/usr/local/bin/wp` or `/usr/bin/wp` for database exports. To use another trusted executable, define `SSE_WP_CLI_PATH` or filter `sse_wp_cli_path`; local paths must pass ownership and permission checks. WP-CLI and every directory above it must be owned by root, or be owned by the user PHP runs as and be read-only, and must not be writable by a group or by everyone. PHP and the database client (`mariadb-dump` or `mysqldump`) must be in a `PATH` directory that passes the same checks.
-- A POSIX host with PHP's POSIX functions and trusted `setsid` and `sh` executables in `/usr/bin` or `/bin`. Database exports run in an owned process group, so a timeout or the end of the PHP process stops WP-CLI and its database-client descendants; unsupported hosts fail closed before starting the process.
+- WP-CLI installed at `/usr/local/bin/wp` or `/usr/bin/wp`. It runs the export in the background and dumps the database. To use another trusted executable, define `SSE_WP_CLI_PATH` or filter `sse_wp_cli_path`; local paths must pass ownership and permission checks. WP-CLI and every directory above it must be owned by root, or be owned by the user PHP runs as and be read-only, and must not be writable by a group or by everyone. PHP and the database client (`mariadb-dump` or `mysqldump`) must be in a `PATH` directory that passes the same checks.
+- A POSIX host with PHP's POSIX functions and trusted `setsid` and `sh` executables in `/usr/bin` or `/bin`. The export runs in a session of its own. The database dump runs in an owned process group below it, so a timeout or the end of the export process stops the dump and its database client; unsupported hosts fail closed before starting the process.
 
 ## Security Features
 
@@ -89,7 +90,7 @@ EngineScript Site Exporter is built with security as a priority:
 - **Request Validation**: WordPress nonce validation for all admin actions
 - **Path Traversal Protection**: Comprehensive file path validation
 - **Private Export Storage**: Exports are staged in random private directories with `0700` directories and `0600` files, below a base directory that is used only when it is a real directory owned by the user PHP runs as. On a server with other local users, define `WP_TEMP_DIR` as a private directory: in a shared temporary directory they can see the base directory's name and, while it does not exist, block exports by creating it
-- **Automatic Deletion**: Schedules cleanup after 5 minutes; manual deletion is available if cron is delayed, and deactivating the plugin deletes every export
+- **Automatic Deletion**: Schedules cleanup after 2 hours; manual deletion is available if cron is delayed, and deactivating the plugin deletes every export
 - **Security Headers**: Implements proper headers for download operations
 - **Secure File Handling**: Uses WordPress Filesystem API for file operations
 
@@ -105,7 +106,11 @@ An export contains the whole site: every eligible file under the WordPress direc
 
 ### How large of a site can I export?
 
-Default limits are 250,000 source entries, 50 GiB of source data, 100 GiB of generated files, 30 minutes of processing time, and a 1 GiB free-disk reserve. Entries that the files archive leaves out do not count as source entries, but the time and free-disk limits also apply while it passes over them. Server administrators can tune the export filters; hosting limits may stop work earlier. The per-file size selector does not disable these overall limits.
+Default limits are 250,000 source entries, 50 GiB of source data, 100 GiB of generated files, 30 minutes of processing time, and a 1 GiB free-disk reserve. Entries that the files archive leaves out do not count as source entries, but the time and free-disk limits also apply while it passes over them. Server administrators can tune the export filters. The per-file size selector does not disable these overall limits.
+
+### Do I have to keep the page open during an export?
+
+No. The export runs in the background, in a WP-CLI process of its own, so the time limits that the web server and PHP set for a request do not stop it. The page shows the current step and reloads when the export has ended. You can close the page and come back later. If the process is stopped, for example by a server restart, the page says so, the unfinished files are removed, and you can start a new export.
 
 ### Where are the export files stored?
 
@@ -116,7 +121,7 @@ Each export is written inside a random private child directory with private file
 
 ### When are export files deleted?
 
-The plugin schedules deletion for 5 minutes after creation to reduce the time sensitive data remains on the server. Actual deletion depends on WordPress cron running successfully, so it may occur later. If a system cron job runs WordPress cron, run it as the same user as the website's PHP: cleanup leaves an export directory that belongs to another user alone, also when it runs as root. Download the archive promptly and delete it manually when finished. If `DISABLE_WP_CRON` is enabled, configure an external cron runner. Deactivating the plugin deletes every export at once, because an inactive plugin can no longer delete them.
+The plugin schedules deletion for 2 hours after creation, which leaves time to notice that a long export has finished and to download it, but limits how long sensitive data remains on the server. Actual deletion depends on WordPress cron running successfully, so it may occur later. If a system cron job runs WordPress cron, run it as the same user as the website's PHP: cleanup leaves an export directory that belongs to another user alone, also when it runs as root. Download the archive promptly and delete it manually when finished. If `DISABLE_WP_CRON` is enabled, configure an external cron runner. Deactivating the plugin deletes every export at once, because an inactive plugin can no longer delete them.
 
 ### Can I create multiple exports?
 

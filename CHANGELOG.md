@@ -6,7 +6,18 @@ see the current README and Security Policy for supported behavior and guidance.
 
 ## 2.1.4 - Unreleased
 
+### Features
+
+- **Export in the Background**: The export now runs in a WP-CLI process of its own, started by the "Export Site" button. Before, it ran inside the web request, and the server stopped it at its own time limit, such as PHP-FPM's `request_terminate_timeout` or the web server's proxy timeout, often without an explanation on the page. The page now shows the current step and reloads when the export has ended. It can be closed in the meantime, and the result is shown once to the user who started the export. The plugin's own limits, such as 30 minutes of processing time, still apply. No new requirement is added: WP-CLI, `setsid`, and `sh` were already needed for the database dump.
+
+### Changes
+
+- **Exports Kept for 2 Hours**: A finished export is now deleted 2 hours after its creation, no longer after 5 minutes. A long export in the background can end while nobody looks at the page, so there must be time to notice it and to download the archive.
+
 ### Fixes
+
+- **Interrupted Exports**: An export whose process was killed, for example because the server restarted or ran out of memory, is now noticed at the next view of the exporter page. The page says that the export was interrupted, its files are removed, and a new export can start at once. Before, the lock of the interrupted export blocked new exports until it expired.
+- **Scheduled Deletion by a System Cron Job**: Exports are now deleted on time when a system cron job runs WordPress cron and command-line PHP uses another temporary directory than the website. Before, the scheduled deletion looked in the wrong directory, and the export stayed on the server. The website now records its temporary directory for these processes.
 
 - **Site Blocked During the Database Dump**: The database dump no longer locks the tables. Before, every table was locked until the dump was complete, so on a large site visitors could not place an order, post a comment, or log in during that time, and the export could not renew its own lock or check its limits. The dump now reads InnoDB tables, the default type, from one consistent snapshot. Tables of another type, such as MyISAM, are read without a lock, so changes made to them during the dump can be partly included. On a MySQL server that uses GTIDs, the dump also no longer contains the server's GTID list, which an ordinary database user cannot import.
 

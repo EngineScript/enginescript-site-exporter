@@ -16,7 +16,7 @@ afterEach( () => {
 
 test( 'every selector the script uses exists in the rendered page', async () => {
 	const selectors = Array.from(
-		source.matchAll( /\b(document|form)\.querySelector(?:All)?\(\s*'([^']+)'/g ),
+		source.matchAll( /\b(document|form|panel)\.querySelector(?:All)?\(\s*'([^']+)'/g ),
 		( match ) => ( { scope: match[ 1 ], selector: match[ 2 ] } ),
 	);
 
@@ -27,13 +27,19 @@ test( 'every selector the script uses exists in the rendered page', async () => 
 		'Every selector in the script is a plain string that this test can read.',
 	);
 
-	view = await loadPage( { archives: 1 } );
+	view = await loadPage( { archives: 1, html: page.html + page.running_export } );
+
+	const roots = {
+		document: view.document,
+		form: view.exportForm,
+		panel: view.document.querySelector( '.sse-export-progress' ),
+	};
 
 	for ( const { scope, selector } of selectors ) {
-		// A selector the script applies to a form is looked up inside the export form.
-		const root = scope === 'form' ? view.exportForm : view.document;
+		// A selector the script applies to a form or to the progress panel is looked up inside it.
+		const root = roots[ scope ];
 
-		assert.ok( root.querySelector( selector ), `${ selector } is in the ${ scope === 'form' ? 'export form' : 'page' }.` );
+		assert.ok( root.querySelector( selector ), `${ selector } is in the ${ scope }.` );
 	}
 } );
 
@@ -42,7 +48,7 @@ test( 'every data attribute the script reads is printed by PHP', async () => {
 	const written = new Set( Array.from( source.matchAll( /\bdataset\.(sse[A-Za-z]+)\s*=[^=]/g ), ( match ) => match[ 1 ] ) );
 	const read = [ ...used ].filter( ( key ) => ! written.has( key ) );
 
-	assert.deepEqual( read.sort(), [ 'sseBusyText', 'sseConfirmMessage' ], 'The attributes the script reads and does not set itself.' );
+	assert.deepEqual( read.sort(), [ 'sseBusyText', 'sseConfirmMessage', 'sseStatusUrl' ], 'The attributes the script reads and does not set itself.' );
 
 	view = await loadPage( { archives: 1 } );
 
@@ -66,7 +72,7 @@ test( 'before a submission the button is usable and the status line is empty', a
 	assert.equal( view.status.getAttribute( 'role' ), 'status', 'The status line is announced when it changes.' );
 } );
 
-test( 'the first submission is sent, disables the button, and says that the export is running', async () => {
+test( 'the first submission is sent, disables the button, and says that the export is starting', async () => {
 	view = await loadPage();
 
 	const event = submit( view, view.exportForm );
@@ -74,7 +80,7 @@ test( 'the first submission is sent, disables the button, and says that the expo
 	assert.equal( event.defaultPrevented, false, 'The form is sent.' );
 	assert.equal( view.exportButton.disabled, true );
 	assert.equal( view.status.textContent, view.exportForm.dataset.sseBusyText );
-	assert.match( view.status.textContent, /export is running/i );
+	assert.match( view.status.textContent, /export is starting/i );
 } );
 
 test( 'a second submission is stopped and changes nothing', async () => {
@@ -162,6 +168,85 @@ test( 'an ordinary page load does not re-enable a running export', async () => {
 	assert.equal( view.exportButton.disabled, true );
 	assert.equal( view.status.textContent, view.exportForm.dataset.sseBusyText );
 	assert.equal( submit( view, view.exportForm ).defaultPrevented, true );
+} );
+
+/**
+ * Build an answer to a status request.
+ *
+ * @param {Object|null} data   - Data of the answer.
+ * @param {number}      status - HTTP status.
+ * @return {Object} The part of a Response that the script reads.
+ */
+function answer( data, status = 200 ) {
+	return { status, json: async () => ( { success: status === 200, data } ) };
+}
+
+/**
+ * Load the running export and answer its first status request.
+ *
+ * @param {() => Object} respond - Gives the answer.
+ * @return {Promise<string[]>} The addresses that were requested.
+ */
+async function pollOnce( respond ) {
+	const requests = [];
+
+	view = await loadPage( {
+		html: page.running_export,
+		fetch: async ( url ) => {
+			requests.push( url );
+			return respond();
+		},
+	} );
+	assert.equal( view.timers.length, 1, 'One request is planned when the page has loaded.' );
+	await view.timers[ 0 ].run();
+
+	return requests;
+}
+
+/** @return {string} The state that the page shows. */
+function panelText() {
+	return view.document.querySelector( '.sse-export-status' ).textContent;
+}
+
+test( 'a running export shows its new step and asks again', async () => {
+	const requests = await pollOnce( () => answer( { running: true, message: '<b>next step</b>' } ) );
+
+	assert.deepEqual( requests, [ view.document.querySelector( '.sse-export-progress' ).dataset.sseStatusUrl ] );
+	assert.equal( panelText(), '<b>next step</b>', 'The text is shown as text.' );
+	assert.equal( view.timers.length, 2 );
+	assert.equal( view.timers[ 1 ].delay, 5000 );
+	assert.deepEqual( view.errors, [] );
+} );
+
+test( 'an export that has ended reloads the page', async () => {
+	await pollOnce( () => answer( { running: false, message: '' } ) );
+
+	// jsdom cannot load pages; it reports the attempt.
+	assert.match( view.errors.join(), /navigation/ );
+	assert.equal( view.timers.length, 1, 'No further request is planned.' );
+} );
+
+test( 'a failed status request changes nothing and is repeated', async () => {
+	await pollOnce( () => {
+		throw new Error( 'offline' );
+	} );
+
+	assert.match( panelText(), /archiving the files/ );
+	assert.equal( view.timers.length, 2 );
+	assert.deepEqual( view.errors, [] );
+} );
+
+test( 'a refused status request stops the requests', async () => {
+	await pollOnce( () => answer( null, 403 ) );
+
+	assert.match( panelText(), /archiving the files/ );
+	assert.equal( view.timers.length, 1 );
+} );
+
+test( 'a page without a running export asks for nothing', async () => {
+	view = await loadPage();
+
+	assert.equal( view.timers.length, 0 );
 } );
 
 test( 'deleting asks first, with the text PHP provides, and is sent when confirmed', async () => {

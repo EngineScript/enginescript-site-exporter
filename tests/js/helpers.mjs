@@ -31,9 +31,10 @@ export const source = readFileSync( sourceUrl, 'utf8' );
  * @param {number}      options.archives      - How many archives the page lists.
  * @param {boolean}     options.confirmResult - What confirm() answers.
  * @param {string|null} options.html          - Markup to use in place of the rendered page.
+ * @param {Object|null} options.fetch         - Function that replaces fetch().
  * @return {Promise<Object>} The window, its document, and the recorders.
  */
-export async function loadPage( { archives = 0, confirmResult = true, html = null } = {} ) {
+export async function loadPage( { archives = 0, confirmResult = true, html = null, fetch = null } = {} ) {
 	const warnings = [];
 	const errors = [];
 	const confirmations = [];
@@ -66,6 +67,11 @@ export async function loadPage( { archives = 0, confirmResult = true, html = nul
 		return confirmResult;
 	};
 
+	// Timers run only when a test says so.
+	const timers = [];
+	window.fetch = fetch;
+	window.setTimeout = ( callback, delay, ...values ) => timers.push( { delay, run: () => callback( ...values ) } );
+
 	await new Promise( ( resolve ) => {
 		if ( document.readyState === 'complete' ) {
 			resolve();
@@ -85,6 +91,7 @@ export async function loadPage( { archives = 0, confirmResult = true, html = nul
 		warnings,
 		errors,
 		confirmations,
+		timers,
 		exportForm,
 		exportButton: exportForm?.querySelector( '[type="submit"]' ) ?? null,
 		status: exportForm?.querySelector( '.sse-export-status' ) ?? null,

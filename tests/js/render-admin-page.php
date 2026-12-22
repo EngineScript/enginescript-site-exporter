@@ -7,7 +7,9 @@
  * esse_render_export_archive_actions() prints for one archive: the download
  * link and the delete form of one row of the archive list.
  *
- * The two are rendered apart because listing a real archive needs the
+ * `running_export` is what takes the place of the form while an export runs.
+ *
+ * They are rendered apart because listing a real archive needs the
  * WordPress filesystem object, the database, and an export directory. The
  * test helper puts the second inside the first where the list would be.
  *
@@ -34,8 +36,18 @@ esse_render_export_archive_actions(
 );
 $sse_test_actions = (string) ob_get_clean();
 
+ob_start();
+esse_render_running_export(
+	array(
+		'started_at' => 1767268800,
+		'step'       => 'files',
+	)
+);
+$sse_test_running = (string) ob_get_clean();
+
 echo json_encode(
 	array(
+		'running_export'  => $sse_test_running,
 		'html'            => $sse_test_page,
 		'archive_actions' => $sse_test_actions,
 	),

@@ -566,17 +566,26 @@ function esse_close_wp_cli_process_pipes( array $pipes ): void {
 }
 
 /**
- * Validates process support, executable identity, and the derived timeout.
+ * Gets the argument that WP-CLI needs when it runs as root.
  *
- * @since 2.1.1
+ * @since 2.1.4
+ * @return list<string> The argument when this process runs as root, otherwise nothing.
+ */
+function esse_get_wp_cli_root_arguments(): array {
+	return function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ? [ '--allow-root' ] : [];
+}
+
+/**
+ * Checks process support and that WP-CLI is still the executable that was validated.
+ *
+ * @since 2.1.4
  * @param array                  $command           Command and arguments.
  * @param array{dev:int,ino:int} $expected_identity Previously verified executable identity.
- * @param string                 $output_path       Database output path to monitor.
  * @phpstan-param non-empty-list<string> $command
  * @psalm-param non-empty-list<string> $command
- * @return float|WP_Error Derived timeout in seconds or error.
+ * @return true|WP_Error True when the command can be started.
  */
-function esse_prepare_wp_cli_process( array $command, array $expected_identity, string $output_path ): float|WP_Error {
+function esse_verify_wp_cli_launch( array $command, array $expected_identity ): true|WP_Error {
 	if (
 		'/' !== DIRECTORY_SEPARATOR
 		|| ! function_exists( 'proc_open' )
@@ -594,6 +603,26 @@ function esse_prepare_wp_cli_process( array $command, array $expected_identity, 
 	$current_identity = esse_get_executable_identity( $command[0] );
 	if ( is_wp_error( $current_identity ) || $current_identity !== $expected_identity ) {
 		return new WP_Error( 'wp_cli_identity_changed', __( 'WP-CLI changed after validation, so the export was stopped.', 'enginescript-site-exporter' ) );
+	}
+
+	return true;
+}
+
+/**
+ * Validates process support, executable identity, and the derived timeout.
+ *
+ * @since 2.1.1
+ * @param array                  $command           Command and arguments.
+ * @param array{dev:int,ino:int} $expected_identity Previously verified executable identity.
+ * @param string                 $output_path       Database output path to monitor.
+ * @phpstan-param non-empty-list<string> $command
+ * @psalm-param non-empty-list<string> $command
+ * @return float|WP_Error Derived timeout in seconds or error.
+ */
+function esse_prepare_wp_cli_process( array $command, array $expected_identity, string $output_path ): float|WP_Error {
+	$can_launch = esse_verify_wp_cli_launch( $command, $expected_identity );
+	if ( is_wp_error( $can_launch ) ) {
+		return $can_launch;
 	}
 
 	$budget_check = esse_record_generated_export_file( $output_path );

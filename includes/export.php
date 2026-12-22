@@ -2,6 +2,8 @@
 /**
  * Export workflow: request handling, resource limits, directory setup, database export.
  *
+ * The functions in background.php run the workflow in a process of its own.
+ *
  * @package EngineScript_Site_Exporter
  */
 
@@ -448,7 +450,7 @@ function esse_record_generated_export_file( string $file_path ): true|WP_Error {
 }
 
 /**
- * Handles the site export process when the form is submitted.
+ * Handles the export form: starts the export in the background and returns to the page.
  *
  * @since 1.0.0
  */
@@ -464,72 +466,12 @@ function esse_handle_export(): void {
 		esse_redirect_to_exporter_page();
 	}
 
-	$lease = esse_acquire_export_lease();
-	if ( is_wp_error( $lease ) ) {
-		esse_show_error_notice( $lease->get_error_message() );
-		esse_redirect_to_exporter_page();
-	}
-
-	esse_set_current_export_lease( $lease );
-	$recovery_schedule = esse_schedule_export_recovery( $lease );
-	if ( is_wp_error( $recovery_schedule ) ) {
-		esse_release_export_lease( $lease );
-		esse_clear_current_export_lease();
-		esse_show_error_notice( $recovery_schedule->get_error_message() );
-		esse_redirect_to_exporter_page();
-	}
-
-	esse_initialize_export_resource_budget( $selected_max_file_size );
-	esse_cleanup_stale_export_directories();
-
-	$previous_umask = umask( 0077 );
-	$export_paths   = null;
-	$export_success = false;
-
-	try {
-		$zip_result = esse_execute_export_workflow( $lease, $export_paths );
-		if ( is_wp_error( $zip_result ) ) {
-			esse_show_error_notice( $zip_result->get_error_message() );
-		} else {
-			esse_show_success_notice( $zip_result );
-			$export_success = true;
-		}
-	} finally {
-		if ( is_array( $export_paths ) && ! $export_success ) {
-			esse_delete_directory_tree( $export_paths['export_dir'] );
-		}
-
-		umask( $previous_umask );
-		// Always release the owned lease and clear request-local state.
-		$current_lease = esse_get_current_export_lease();
-		if ( null !== $current_lease && ! esse_release_export_lease( $current_lease ) ) {
-			esse_log( 'The owned export lease was not present during final release.', 'warning' );
-		}
-		esse_clear_current_export_lease();
-		esse_clear_export_resource_budget();
+	$started = esse_start_background_export( $selected_max_file_size );
+	if ( is_wp_error( $started ) ) {
+		esse_show_error_notice( $started->get_error_message() );
 	}
 
 	esse_redirect_to_exporter_page();
-}
-
-/**
- * Executes the export pipeline after request authorization and lease acquisition.
- *
- * @since 2.1.1
- * @param array      $lease        Owned export lease, updated with the private directory.
- * @param array|null $export_paths Export paths populated after directory setup.
- * @psalm-param array{owner:string,started_at:int,heartbeat_at:int,expires_at:int,export_dir_name:string} $lease
- * @psalm-param array{export_dir:string,export_dir_name:string}|null $export_paths
- * @return array{filename:string,filepath:string}|WP_Error Final archive data on success.
- */
-function esse_execute_export_workflow( array &$lease, ?array &$export_paths ): array|WP_Error {
-	$directory_result = esse_prepare_export_workflow_directory( $lease );
-	if ( is_wp_error( $directory_result ) ) {
-		return $directory_result;
-	}
-
-	$export_paths = $directory_result;
-	return esse_build_export_workflow_archive( $export_paths );
 }
 
 /**
@@ -545,7 +487,6 @@ function esse_prepare_export_workflow_directory( array &$lease ): array|WP_Error
 	if ( is_wp_error( $requirements_result ) ) {
 		return $requirements_result;
 	}
-	esse_raise_export_execution_time_limit();
 
 	$lease_check = esse_renew_current_export_lease( true );
 	if ( is_wp_error( $lease_check ) ) {
@@ -556,11 +497,6 @@ function esse_prepare_export_workflow_directory( array &$lease ): array|WP_Error
 		return new WP_Error( 'export_lease_lost', __( 'The export lost its lock, so it was stopped.', 'enginescript-site-exporter' ) );
 	}
 	$lease = $current_lease;
-
-	$max_exec_time = esse_get_execution_time_limit();
-	if ( $max_exec_time > 0 && $max_exec_time < ESSE_DEFAULT_MAX_EXPORT_SECONDS ) {
-		esse_log( "Current execution time limit ({$max_exec_time}s) may be insufficient for large exports. Consider increasing server limits.", 'warning' );
-	}
 
 	$directory_result = esse_setup_export_directories();
 	if ( is_wp_error( $directory_result ) ) {
@@ -601,7 +537,8 @@ function esse_build_export_workflow_archive( array $export_paths ): array|WP_Err
 
 	$site_identifier = esse_get_export_site_identifier();
 	$timestamp       = esse_get_export_timestamp();
-	$database_file   = esse_export_database( $export_paths['export_dir'], $site_identifier, $timestamp );
+	esse_report_export_step( 'database' );
+	$database_file = esse_export_database( $export_paths['export_dir'], $site_identifier, $timestamp );
 	if ( is_wp_error( $database_file ) ) {
 		return $database_file;
 	}
@@ -1008,12 +945,7 @@ function esse_get_database_export_command( string $wp_cli_path, string $db_filep
 		'--loose-set-gtid-purged=OFF',
 	];
 
-	// Only append --allow-root if we are actually running as root (hardening).
-	if ( function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ) {
-		$command[] = '--allow-root';
-	}
-
-	return $command;
+	return [ ...$command, ...esse_get_wp_cli_root_arguments() ];
 }
 
 /**

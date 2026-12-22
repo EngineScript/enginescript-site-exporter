@@ -329,25 +329,20 @@ final class AdminPageTest extends SseTestCase {
 	 * @return void
 	 */
 	public function test_success_notice_names_the_archive(): void {
-		esse_set_exporter_notice(
-			array(
-				'type'       => 'export_success',
-				'zip_result' => array( 'filename' => self::ARCHIVE ),
-				'skipped'    => array(
-					'unreadable' => 1,
-					'links'      => 0,
-					'special'    => 0,
-					'backslash'  => 0,
-					'large'      => 2,
-					'changed'    => 0,
-				),
-			)
+		$skipped = array(
+			'unreadable' => 1,
+			'links'      => 0,
+			'special'    => 0,
+			'backslash'  => 0,
+			'large'      => 2,
+			'changed'    => 0,
 		);
 
-		$page = $this->parse( $this->capture( 'esse_render_exporter_notices' ) );
+		$page = $this->parse( $this->capture( static fn () => esse_render_export_success_notice( self::ARCHIVE, $skipped ) ) );
 
 		$this->assertSame( array( self::ARCHIVE ), $this->texts( $page, '//div[contains(@class, "notice-success")]//code' ) );
 		$this->assertContains( 'Left out of the export: 1 unreadable file or directory and 2 files over the size limit.', $this->texts( $page, '//div[contains(@class, "notice-success")]/p' ) );
+		$this->assertStringContainsString( 'It has already been deleted from the server.', $this->texts( $page, '//div/p' )[0], 'No archive exists in this test.' );
 		$this->assertSame( 0, $page->query( '//a | //form | //button' )->length, 'The notice holds no control; the list below it does.' );
 	}
 
@@ -357,20 +352,32 @@ final class AdminPageTest extends SseTestCase {
 	 * @return void
 	 */
 	public function test_success_notice_does_not_print_an_unexpected_name(): void {
-		esse_set_exporter_notice(
-			array(
-				'type'       => 'export_success',
-				'zip_result' => array( 'filename' => '<script>alert(1)</script>.zip' ),
-				'skipped'    => 'not counts',
+		$html = $this->capture( static fn () => esse_render_export_success_notice( '<script>alert(1)</script>.zip', esse_get_empty_skipped_export_entry_counts() ) );
+
+		$this->assertStringNotContainsString( 'script', $html );
+		$this->assertSame( 0, $this->parse( $html )->query( '//code' )->length );
+	}
+
+	/**
+	 * While an export runs, its state takes the place of the form.
+	 *
+	 * @return void
+	 */
+	public function test_running_export_replaces_the_form(): void {
+		$page = $this->parse(
+			$this->capture(
+				static fn () => esse_render_running_export(
+					array(
+						'started_at' => 1767268800,
+						'step'       => 'files',
+					)
+				)
 			)
 		);
 
-		$html = $this->capture( 'esse_render_exporter_notices' );
-		$page = $this->parse( $html );
-
-		$this->assertStringNotContainsString( 'script', $html );
-		$this->assertSame( 0, $page->query( '//code' )->length );
-		$this->assertSame( 1, $page->query( '//div[contains(@class, "notice-success")]/p' )->length, 'Counts that cannot be read add no line.' );
+		$this->assertSame( array( 'An export is running: archiving the files. It started at 12:00.' ), $this->texts( $page, '//*[@role="status"]' ) );
+		$url = $page->query( '//div[@data-sse-status-url]' )->item( 0 )->getAttribute( 'data-sse-status-url' );
+		$this->assertSame( admin_url( 'admin-ajax.php' ) . '?action=sse_export_status&_ajax_nonce=' . wp_create_nonce( 'sse_export_status' ), $url );
 	}
 
 	/**

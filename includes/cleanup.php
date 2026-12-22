@@ -42,7 +42,7 @@ function esse_schedule_export_cleanup( string $zip_filepath ): void {
 		return;
 	}
 
-	$scheduled_time = time() + ( 5 * 60 );
+	$scheduled_time = time() + ESSE_EXPORT_RETENTION_SECONDS;
 	$result         = wp_schedule_single_event( $scheduled_time, 'sse_delete_export_file', [ $zip_filepath ], true );
 
 	if ( is_wp_error( $result ) ) {
@@ -77,7 +77,7 @@ function esse_schedule_bulk_cleanup(): void {
 		return;
 	}
 
-	$scheduled_time = time() + ( 10 * 60 );
+	$scheduled_time = time() + ESSE_EXPORT_RETENTION_SECONDS + ( 5 * MINUTE_IN_SECONDS );
 	$result         = wp_schedule_single_event( $scheduled_time, 'sse_bulk_cleanup_exports', [], true );
 
 	if ( is_wp_error( $result ) ) {
@@ -239,7 +239,7 @@ function esse_delete_all_export_directories( string $export_dir ): int {
 }
 
 /**
- * Removes what the plugin leaves behind while it runs: events, exports, and the lease.
+ * Removes what the plugin leaves behind while it runs: events, exports, the lease, and the job record.
  *
  * Once the plugin is inactive nothing can delete an archive any more, so this
  * runs on deactivation. An export that is still running loses its lease, stops
@@ -254,8 +254,10 @@ function esse_remove_plugin_runtime_state(): void {
 
 	if ( is_multisite() ) {
 		delete_network_option( get_current_network_id(), esse_get_export_lease_option_name() );
+		delete_network_option( get_current_network_id(), esse_get_export_job_option_name() );
 	} else {
 		delete_option( esse_get_export_lease_option_name() );
+		delete_option( esse_get_export_job_option_name() );
 	}
 
 	$export_dir = esse_get_export_directory_path();
@@ -292,6 +294,13 @@ function esse_uninstall_plugin(): void {
 	$export_dir = esse_get_export_directory_path();
 	if ( ! is_wp_error( $export_dir ) ) {
 		esse_remove_export_base_directory( $export_dir );
+	}
+
+	// Deactivation keeps this record: a command line process needs it to find the directory removed above.
+	if ( is_multisite() ) {
+		delete_network_option( get_current_network_id(), esse_get_export_temp_directory_option_name() );
+	} else {
+		delete_option( esse_get_export_temp_directory_option_name() );
 	}
 
 	if ( ! is_multisite() ) {
@@ -414,12 +423,15 @@ function esse_recover_expired_export_handler( mixed $expected_owner ): void {
 	if ( ! esse_cleanup_expired_lease_directory( $lease ) ) {
 		esse_log( 'Failed to remove an expired export directory during scheduled recovery.', 'error' );
 	}
+	esse_fail_export_job( $lease['owner'], esse_get_interrupted_export_message() );
 
 	esse_cleanup_stale_export_directories();
 }
 
 /**
- * Removes abandoned generated export directories after their lease lifetime.
+ * Removes abandoned generated export directories.
+ *
+ * A directory is kept for the lease lifetime, and for as long as a finished archive in it is kept.
  *
  * Only canonical, non-symlinked child directories are eligible. An unexpired
  * lease's recorded directory is always excluded.
@@ -444,7 +456,7 @@ function esse_cleanup_stale_export_directories(): int {
 		return 0;
 	}
 
-	$removed = esse_remove_stale_export_directories_in( $export_dir, $active_directory, time() - esse_get_export_lease_lifetime(), $filesystem );
+	$removed = esse_remove_stale_export_directories_in( $export_dir, $active_directory, time() - max( esse_get_export_lease_lifetime(), ESSE_EXPORT_RETENTION_SECONDS + HOUR_IN_SECONDS ), $filesystem );
 	if ( $removed > 0 ) {
 		esse_log( "Removed {$removed} abandoned export directories.", 'info' );
 	}
@@ -530,7 +542,7 @@ function esse_is_stale_export_directory_entry( array $entry, string $directory_n
 }
 
 /**
- * Handles bulk cleanup of all export files older than 5 minutes.
+ * Handles bulk cleanup of all export files that are past their retention time.
  * This is a safety net to catch any files missed by individual cleanup.
  *
  * @since 2.0.0
@@ -546,7 +558,7 @@ function esse_bulk_cleanup_exports_handler(): void {
 	}
 
 	$cleaned_count = 0;
-	$cutoff_time   = time() - ( 5 * 60 ); // Files older than 5 minutes.
+	$cutoff_time   = time() - ESSE_EXPORT_RETENTION_SECONDS;
 	$export_dir    = esse_get_export_cleanup_directory();
 	if ( '' !== $export_dir && $filesystem->is_dir( $export_dir ) ) {
 		foreach ( esse_get_export_files_for_bulk_cleanup( $export_dir ) as $file_path ) {

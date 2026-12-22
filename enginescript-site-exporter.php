@@ -83,6 +83,15 @@ if ( ! defined( 'ESSE_DEFAULT_EXPORT_RECOVERY_GRACE_SECONDS' ) ) {
 	define( 'ESSE_DEFAULT_EXPORT_RECOVERY_GRACE_SECONDS', 300 );
 }
 
+// Define how long a finished export is kept, and how long the background process may take to start.
+if ( ! defined( 'ESSE_EXPORT_RETENTION_SECONDS' ) ) {
+	define( 'ESSE_EXPORT_RETENTION_SECONDS', 7200 );
+}
+
+if ( ! defined( 'ESSE_EXPORT_START_TIMEOUT_SECONDS' ) ) {
+	define( 'ESSE_EXPORT_START_TIMEOUT_SECONDS', 30 );
+}
+
 if ( ! defined( 'ESSE_DEFAULT_PROCESS_TERMINATION_GRACE_MILLISECONDS' ) ) {
 	define( 'ESSE_DEFAULT_PROCESS_TERMINATION_GRACE_MILLISECONDS', 2000 );
 }
@@ -106,6 +115,7 @@ if ( ! defined( 'ESSE_PLUGIN_FILE' ) ) {
  * Runtime classes used:
  *
  * @see WP_Error - WordPress error handling class
+ * @see WP_CLI - WP-CLI's command registry, when WP-CLI runs WordPress
  * @see ZipArchive - PHP ZipArchive class
  * @see RecursiveIteratorIterator - PHP SPL iterator
  * @see RecursiveDirectoryIterator - PHP SPL directory iterator
@@ -122,6 +132,7 @@ require_once __DIR__ . '/includes/admin-page.php';
 require_once __DIR__ . '/includes/lease.php';
 require_once __DIR__ . '/includes/process.php';
 require_once __DIR__ . '/includes/export.php';
+require_once __DIR__ . '/includes/background.php';
 require_once __DIR__ . '/includes/tar.php';
 require_once __DIR__ . '/includes/archive.php';
 require_once __DIR__ . '/includes/cleanup.php';
@@ -135,6 +146,7 @@ require_once __DIR__ . '/includes/download.php';
  * This prevents load order issues and conflicts with other plugins.
  *
  * @since 1.8.5
+ * @SuppressWarnings("PHPMD.StaticAccess") WP-CLI offers only static methods.
  */
 function esse_init_plugin(): void {
 	// Hook single-site and multisite Network Admin menu creation.
@@ -146,6 +158,16 @@ function esse_init_plugin(): void {
 
 	// Hook export handler.
 	add_action( 'admin_post_sse_export_site', 'esse_handle_export' );
+	add_action( 'wp_ajax_sse_export_status', 'esse_handle_export_status' );
+
+	// The command that runs an export apart from the web request.
+	if ( defined( 'WP_CLI' ) && WP_CLI ) {
+		WP_CLI::add_command(
+			'esse-run-export',
+			'esse_run_export_command',
+			[ 'shortdesc' => 'Runs an export that the Site Exporter page prepared. The page starts this command itself.' ]
+		);
+	}
 
 	// Hook scheduled deletion handler.
 	add_action( 'sse_delete_export_file', 'esse_delete_export_file_handler' );

@@ -105,7 +105,8 @@ final class CleanupTest extends SseTestCase {
 		$first = wp_next_scheduled( 'sse_delete_export_file', array( '/tmp/a.zip' ) );
 		esse_schedule_export_cleanup( '/tmp/a.zip' );
 
-		$this->assertGreaterThan( time(), $first );
+		$this->assertSame( 7200, ESSE_EXPORT_RETENTION_SECONDS );
+		$this->assertEqualsWithDelta( time() + 7200, $first, 5 );
 		$this->assertSame( $first, wp_next_scheduled( 'sse_delete_export_file', array( '/tmp/a.zip' ) ) );
 
 		esse_unschedule_export_cleanup( '/tmp/a.zip' );
@@ -189,7 +190,7 @@ final class CleanupTest extends SseTestCase {
 
 		esse_remove_plugin_runtime_state();
 
-		$this->assertSame( array( '1:sse_export_lease' ), $GLOBALS['sse_test']['deleted_network_options'] );
+		$this->assertSame( array( '1:sse_export_lease', '1:sse_export_job' ), $GLOBALS['sse_test']['deleted_network_options'] );
 	}
 
 	public function test_uninstall_callback_is_registered_on_the_main_site_only(): void {
@@ -225,7 +226,7 @@ final class CleanupTest extends SseTestCase {
 
 	public function test_housekeeping_removes_stale_directories_but_keeps_fresh_and_active_ones(): void {
 		$stale  = $this->private_directory( array( self::ARCHIVE ), 100000 );
-		$fresh  = $this->private_directory();
+		$fresh  = $this->private_directory( array( self::ARCHIVE ), ESSE_EXPORT_RETENTION_SECONDS - 60 );
 		$active = $this->private_directory( array(), 100000 );
 		$this->store_lease( array( 'export_dir_name' => basename( $active ) ) );
 
@@ -329,11 +330,11 @@ final class CleanupTest extends SseTestCase {
 	}
 
 	public function test_bulk_cleanup_deletes_old_archives_only_and_removes_emptied_directories(): void {
-		$old      = $this->private_directory( array( self::ARCHIVE ), 1000 );
-		$new      = $this->private_directory( array( self::ARCHIVE ) );
-		$other    = $this->private_directory( array( 'notes.txt' ), 1000 );
-		$invalid  = $this->private_directory( array( 'bad name.zip' ), 1000 );
-		$active   = $this->private_directory( array( self::ARCHIVE ), 1000 );
+		$old      = $this->private_directory( array( self::ARCHIVE ), ESSE_EXPORT_RETENTION_SECONDS + 60 );
+		$new      = $this->private_directory( array( self::ARCHIVE ), ESSE_EXPORT_RETENTION_SECONDS - 60 );
+		$other    = $this->private_directory( array( 'notes.txt' ), ESSE_EXPORT_RETENTION_SECONDS + 60 );
+		$invalid  = $this->private_directory( array( 'bad name.zip' ), ESSE_EXPORT_RETENTION_SECONDS + 60 );
+		$active   = $this->private_directory( array( self::ARCHIVE ), ESSE_EXPORT_RETENTION_SECONDS + 60 );
 		$this->store_lease( array( 'export_dir_name' => basename( $active ) ) );
 
 		esse_bulk_cleanup_exports_handler();
@@ -360,6 +361,26 @@ final class CleanupTest extends SseTestCase {
 		esse_delete_export_file_handler( $directory . '/' . self::ARCHIVE );
 
 		$this->assertDirectoryDoesNotExist( $directory );
+	}
+
+	public function test_cleanup_on_the_command_line_uses_the_temporary_directory_of_the_website(): void {
+		$directory = $this->private_directory( array( self::ARCHIVE ) );
+		esse_record_export_temp_directory();
+		$GLOBALS['sse_test']['temp_dir'] = $this->make_temporary_directory() . '/';
+
+		$this->assertSame( $this->base, esse_get_export_directory_path() );
+		esse_delete_export_file_handler( $directory . '/' . self::ARCHIVE );
+		$this->assertDirectoryDoesNotExist( $directory );
+
+		esse_uninstall_plugin();
+		$this->assertDirectoryDoesNotExist( $this->base );
+		$this->assertArrayNotHasKey( 'sse_export_temp_dir', $GLOBALS['sse_test']['options'] );
+	}
+
+	public function test_a_recorded_temporary_directory_that_is_gone_is_ignored(): void {
+		update_option( 'sse_export_temp_dir', $this->base . '/missing/' );
+
+		$this->assertSame( $this->base, esse_get_export_directory_path() );
 	}
 
 	public function test_scheduled_deletion_refuses_invalid_arguments_and_locations(): void {

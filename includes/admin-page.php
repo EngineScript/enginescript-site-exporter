@@ -149,11 +149,6 @@ function esse_render_exporter_notices(): void {
 	$type    = isset( $notice['type'] ) && is_string( $notice['type'] ) ? sanitize_key( $notice['type'] ) : 'info';
 	$message = isset( $notice['message'] ) && is_string( $notice['message'] ) ? $notice['message'] : '';
 
-	if ( 'export_success' === $type ) {
-		esse_render_export_success_notice( $notice );
-		return;
-	}
-
 	$notice_class = 'error' === $type ? 'notice-error' : 'notice-success';
 	?>
 	<div class="notice <?php echo esc_attr( $notice_class ); ?> is-dismissible">
@@ -163,18 +158,45 @@ function esse_render_exporter_notices(): void {
 }
 
 /**
+ * Renders the result of the last background export, once, for the user who started it.
+ *
+ * The page remembers per user which result was shown. The job record itself is not changed here,
+ * because another export can replace it at any moment.
+ *
+ * @since 2.1.4
+ */
+function esse_render_export_result_notice(): void {
+	$job      = esse_get_export_job();
+	$seen_key = 'sse_seen_export_' . get_current_user_id();
+	if ( null === $job || get_current_user_id() !== $job['user_id'] || time() - $job['updated_at'] > DAY_IN_SECONDS || get_transient( $seen_key ) === $job['owner'] ) {
+		return;
+	}
+
+	if ( 'finished' === $job['state'] ) {
+		esse_render_export_success_notice( $job['filename'], $job['skipped'] );
+	} elseif ( 'failed' === $job['state'] && '' !== $job['message'] ) {
+		wp_admin_notice( esc_html( $job['message'] ), [ 'type' => 'error' ] );
+	} else {
+		return;
+	}
+
+	set_transient( $seen_key, $job['owner'], DAY_IN_SECONDS );
+}
+
+/**
  * Renders the notice for a finished export.
  *
  * The notice only reports. The download and delete controls are in the list of
  * available exports, which stays on the page for as long as the archive exists.
  *
  * @since 2.0.0
- * @param array<array-key,mixed> $notice Stored notice data.
+ * @param string $stored_filename Stored archive file name.
+ * @param array  $skipped         Counters for entries that were left out, keyed by reason.
+ * @psalm-param array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int} $skipped
  */
-function esse_render_export_success_notice( array $notice ): void {
-	$zip_result = esse_normalize_array_value( $notice['zip_result'] ?? [] );
-	$filename   = isset( $zip_result['filename'] ) && is_string( $zip_result['filename'] ) && esse_is_engine_script_archive_filename( $zip_result['filename'] ) ? $zip_result['filename'] : '';
-	$skipped    = esse_normalize_skipped_export_entry_counts( $notice['skipped'] ?? null );
+function esse_render_export_success_notice( string $stored_filename, array $skipped ): void {
+	$filename     = esse_is_engine_script_archive_filename( $stored_filename ) ? $stored_filename : '';
+	$is_available = in_array( $filename, array_column( esse_get_listable_export_archives(), 'filename' ), true );
 	?>
 	<div class="notice notice-success is-dismissible">
 		<p>
@@ -182,7 +204,11 @@ function esse_render_export_success_notice( array $notice ): void {
 			<?php if ( '' !== $filename ) : ?>
 				<code><?php echo esc_html( $filename ); ?></code>
 			<?php endif; ?>
-			<?php esc_html_e( 'Download it from the list of available exports on this page.', 'enginescript-site-exporter' ); ?>
+			<?php if ( $is_available ) : ?>
+				<?php esc_html_e( 'Download it from the list of available exports on this page.', 'enginescript-site-exporter' ); ?>
+			<?php else : ?>
+				<?php esc_html_e( 'It has already been deleted from the server.', 'enginescript-site-exporter' ); ?>
+			<?php endif; ?>
 		</p>
 		<?php foreach ( esse_get_skipped_entries_notice_lines( $skipped ) as $line ) : ?>
 			<p><?php echo esc_html( $line ); ?></p>
@@ -195,15 +221,11 @@ function esse_render_export_success_notice( array $notice ): void {
  * Describes what the files archive left out, for the success notice.
  *
  * @since 2.1.1
- * @param array|null $skipped Counters keyed by reason, or null when unknown.
- * @psalm-param array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int}|null $skipped
+ * @param array $skipped Counters keyed by reason.
+ * @psalm-param array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int} $skipped
  * @return string[] Sentences to show; empty when nothing was left out.
  */
-function esse_get_skipped_entries_notice_lines( ?array $skipped ): array {
-	if ( null === $skipped ) {
-		return [];
-	}
-
+function esse_get_skipped_entries_notice_lines( array $skipped ): array {
 	$left_out = [];
 	if ( $skipped['unreadable'] > 0 ) {
 		/* translators: %s: number of files or directories */
@@ -508,6 +530,30 @@ function esse_render_site_layout_error( string $message ): void {
 }
 
 /**
+ * Renders the state of the running export, in place of the export form.
+ *
+ * The page script asks for the state now and then, and reloads the page when the export has ended.
+ *
+ * @since 2.1.4
+ * @param array{started_at:int,step:string} $export Running export.
+ */
+function esse_render_running_export( array $export ): void {
+	$status_url = add_query_arg(
+		[
+			'action'      => 'sse_export_status',
+			'_ajax_nonce' => esse_normalize_string_value( wp_create_nonce( 'sse_export_status' ) ),
+		],
+		admin_url( 'admin-ajax.php' )
+	);
+	?>
+	<div class="sse-section-spacing sse-export-progress" data-sse-status-url="<?php echo esc_url( $status_url ); ?>">
+		<p class="sse-export-status" role="status"><?php echo esc_html( esse_get_running_export_message( $export ) ); ?></p>
+		<p><?php esc_html_e( 'The export runs in the background on the server, so you can leave this page and come back later. This page reloads when the export has ended.', 'enginescript-site-exporter' ); ?></p>
+	</div>
+	<?php
+}
+
+/**
  * Renders the exporter page HTML interface.
  *
  * @since 1.0.0
@@ -524,11 +570,13 @@ function esse_exporter_page_html(): void {
 	if ( is_wp_error( $export_dir_path ) ) {
 		esse_wp_die( $export_dir_path->get_error_message() );
 	}
-	$display_path = wp_normalize_path( $export_dir_path );
+	$display_path   = wp_normalize_path( $export_dir_path );
+	$running_export = esse_get_running_export();
 	?>
 	<div class="wrap">
 		<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
 		<?php esse_render_exporter_notices(); ?>
+		<?php esse_render_export_result_notice(); ?>
 		<?php esse_render_transport_warning(); ?>
 		<?php esse_render_import_requirement_warnings(); ?>
 		<?php esse_render_export_archive_list(); ?>
@@ -536,9 +584,11 @@ function esse_exporter_page_html(): void {
 		<?php $layout_error = esse_get_site_layout_error(); ?>
 		<?php if ( null !== $layout_error ) : ?>
 			<?php esse_render_site_layout_error( $layout_error ); ?>
+		<?php elseif ( null !== $running_export ) : ?>
+			<?php esse_render_running_export( $running_export ); ?>
 		<?php else : ?>
 		<p><?php esc_html_e( 'Click the button below to generate an EngineScript-compatible site archive containing your WordPress files and the database.', 'enginescript-site-exporter' ); ?></p>
-		<p><strong><?php esc_html_e( 'Warning:', 'enginescript-site-exporter' ); ?></strong> <?php esc_html_e( 'This can take a long time and consume significant server resources, especially on large sites. Ensure your server has sufficient disk space and execution time.', 'enginescript-site-exporter' ); ?></p>
+		<p><strong><?php esc_html_e( 'Warning:', 'enginescript-site-exporter' ); ?></strong> <?php esc_html_e( 'This can take a long time and consume significant server resources, especially on large sites. Ensure your server has sufficient disk space.', 'enginescript-site-exporter' ); ?></p>
 		<p class="sse-section-spacing">
 			<?php
 			// printf is standard in WordPress for translatable strings with placeholders. All variables are escaped.
@@ -553,7 +603,7 @@ function esse_exporter_page_html(): void {
 			method="post"
 			action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
 			class="sse-section-spacing sse-export-form"
-			data-sse-busy-text="<?php esc_attr_e( 'The export is running. This can take several minutes. Keep this page open; it reloads when the export has finished.', 'enginescript-site-exporter' ); ?>"
+			data-sse-busy-text="<?php esc_attr_e( 'The export is starting.', 'enginescript-site-exporter' ); ?>"
 		>
 			<?php wp_nonce_field( 'sse_export_action', 'sse_export_nonce' ); ?>
 			<input type="hidden" name="action" value="sse_export_site">
@@ -593,7 +643,13 @@ function esse_exporter_page_html(): void {
 		</p>
 		<p class="sse-warning-text">
 			<?php esc_html_e( 'Security Notice:', 'enginescript-site-exporter' ); ?>
-			<?php esc_html_e( 'An export contains the whole site: its files and its database, including password hashes and wp-config.php. Only administrators who can open this page can create or download one. Each export is scheduled for deletion 5 minutes after it is created. Deletion can be delayed if WordPress cron does not run, so download the export promptly and delete it when you are finished.', 'enginescript-site-exporter' ); ?>
+			<?php
+			printf(
+				// translators: %s: duration, for example "2 hours".
+				esc_html__( 'An export contains the whole site: its files and its database, including password hashes and wp-config.php. Only administrators who can open this page can create or download one. Each export is scheduled for deletion %s after it is created. Deletion can be delayed if WordPress cron does not run, so download the export promptly and delete it when you are finished.', 'enginescript-site-exporter' ),
+				esc_html( human_time_diff( 0, ESSE_EXPORT_RETENTION_SECONDS ) )
+			);
+			?>
 		</p>
 	</div>
 	<?php
@@ -616,20 +672,13 @@ function esse_show_error_notice( string $message ): void {
 }
 
 /**
- * Stores the notice and the record for a finished export.
+ * Records a finished export in the activity list and the log.
  *
  * @since 1.0.0
  * @param array{filename: string, filepath: string} $zip_result The ZIP file information.
  */
-function esse_show_success_notice( array $zip_result ): void {
+function esse_record_finished_export( array $zip_result ): void {
 	$skipped = esse_get_skipped_export_entry_counts();
-	esse_set_exporter_notice(
-		[
-			'type'       => 'export_success',
-			'zip_result' => $zip_result,
-			'skipped'    => $skipped,
-		]
-	);
 	esse_record_activity( 'Export created: ' . $zip_result['filename'] );
 	esse_log( 'Export successful. File saved to ' . $zip_result['filepath'], 'info' );
 

@@ -2235,6 +2235,7 @@ jobs:
                   $this->assertSame(10, has_action('sse_export_housekeeping', 'esse_export_housekeeping_handler'));
                   $this->assertSame(10, has_action('admin_enqueue_scripts', 'esse_enqueue_admin_assets'));
                   $this->assertSame(10, has_action('admin_post_sse_export_site', 'esse_handle_export'));
+                  $this->assertSame(10, has_action('wp_ajax_sse_export_status', 'esse_handle_export_status'));
                   $this->assertSame(10, has_action('admin_post_sse_secure_download', 'esse_handle_secure_download'));
                   $this->assertSame(10, has_action('admin_post_sse_delete_export', 'esse_handle_export_deletion'));
                   $this->assertSame(10, has_action('sse_delete_export_file', 'esse_delete_export_file_handler'));
