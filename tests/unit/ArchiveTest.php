@@ -341,15 +341,24 @@ final class ArchiveTest extends SseTestCase {
 		$archive_path = $this->export_dir . '/files.tar.gz';
 		$handle       = gzopen( $archive_path, 'wb1' );
 		$source       = wp_normalize_path( (string) realpath( $source ) );
+		$limit        = ESSE_DEFAULT_MAX_EXPORT_SECONDS;
+		add_filter(
+			'sse_max_export_seconds',
+			static function () use ( &$limit ): int {
+				return $limit;
+			}
+		);
 
 		esse_initialize_export_resource_budget( 1 );
 		$this->assertTrue( esse_write_export_source_to_tar( $handle, $source, $archive_path ) );
 		$this->assertSame( 150, esse_get_skipped_export_entry_counts()[ $reason ] );
 
 		esse_initialize_export_resource_budget( 1 );
-		$budget                = esse_get_export_resource_budget();
-		$budget['started_at'] -= ESSE_DEFAULT_MAX_EXPORT_SECONDS;
+		$budget = esse_get_export_resource_budget();
+		// Start of the system clock, with a limit of one second: this holds soon after a boot too.
+		$budget['started_at'] = 0.0;
 		esse_set_export_resource_budget( $budget );
+		$limit  = 1;
 		$result = esse_write_export_source_to_tar( $handle, $source, $archive_path );
 		gzclose( $handle );
 
