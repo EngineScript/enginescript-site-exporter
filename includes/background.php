@@ -463,7 +463,10 @@ function esse_start_export_worker( array $command, string $owner, string $export
 
 	$log_path = trailingslashit( $export_dir ) . esse_get_export_worker_file_names()['log'];
 	$pipes    = [];
-	$process  = proc_open( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open,Generic.PHP.ForbiddenFunctions.Found -- Verified executables and fixed arguments, not interpreted by a shell; the export's own limits bound the process.
+
+	// Not a command injection: an argument list of verified executables and fixed arguments, which no shell interprets.
+	/* nosemgrep: php.lang.security.exec-use.exec-use, php_exec_rule-exec-use */
+	$process = proc_open( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open,Generic.PHP.ForbiddenFunctions.Found -- Verified executables and fixed arguments, not interpreted by a shell; the export's own limits bound the process.
 		[ ...$launcher, ...$command ],
 		[
 			0 => [ 'file', '/dev/null', 'r' ],

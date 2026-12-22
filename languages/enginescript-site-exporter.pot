@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-22T07:34:04+00:00\n"
+"POT-Creation-Date: 2026-12-22T07:44:38+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: enginescript-site-exporter\n"
@@ -425,26 +425,26 @@ msgstr ""
 msgid "Secure process execution is disabled on this server."
 msgstr ""
 
-#: includes/background.php:479
-#: includes/background.php:493
+#: includes/background.php:482
+#: includes/background.php:496
 msgid "The background export could not be started."
 msgstr ""
 
 #. translators: %s: output of WP-CLI
-#: includes/background.php:495
+#: includes/background.php:498
 #, php-format
 msgid "The background export could not be started. WP-CLI reported: %s"
 msgstr ""
 
-#: includes/background.php:618
+#: includes/background.php:621
 msgid "The background process did not find the private export directory."
 msgstr ""
 
-#: includes/background.php:641
+#: includes/background.php:644
 msgid "No prepared export was found. Start an export on the Site Exporter page."
 msgstr ""
 
-#: includes/background.php:651
+#: includes/background.php:654
 msgid "Another process is already running this export."
 msgstr ""
 

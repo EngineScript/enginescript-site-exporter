@@ -170,7 +170,16 @@ test( 'an ordinary page load does not re-enable a running export', async () => {
 	assert.equal( submit( view, view.exportForm ).defaultPrevented, true );
 } );
 
-const answer = ( data, status = 200 ) => ( { status, json: async () => ( { success: status === 200, data } ) } );
+/**
+ * Build an answer to a status request.
+ *
+ * @param {Object|null} data   - Data of the answer.
+ * @param {number}      status - HTTP status.
+ * @return {Object} The part of a Response that the script reads.
+ */
+function answer( data, status = 200 ) {
+	return { status, json: async () => ( { success: status === 200, data } ) };
+}
 
 /**
  * Load the running export and answer its first status request.
@@ -194,7 +203,10 @@ async function pollOnce( respond ) {
 	return requests;
 }
 
-const panelText = () => view.document.querySelector( '.sse-export-status' ).textContent;
+/** @return {string} The state that the page shows. */
+function panelText() {
+	return view.document.querySelector( '.sse-export-status' ).textContent;
+}
 
 test( 'a running export shows its new step and asks again', async () => {
 	const requests = await pollOnce( () => answer( { running: true, message: '<b>next step</b>' } ) );
