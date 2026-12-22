@@ -127,6 +127,7 @@ Released entries describe their historical versions, including earlier tool resu
 * **Security**: The archive list, downloads, deletions, cleanup, recovery, deactivation, and uninstall also refuse an export directory that is a symbolic link or that another user owns; in a shared temporary directory, a local user could recreate the directory to have a planted archive offered as an export, or lead cleanup to delete files outside it. WordPress cron and WP-CLI must run as the website's own user, not root, to delete its exports
 * **Security**: The owner check reads the owner of the path itself, not of a symbolic link's target
 * **Security**: The name of the database lock that guards the start of an export depends on the site's secret salts and database name, so another account on the same database server cannot work it out and block exports
+* **Security**: The files archive checks each file again after opening it, so a directory that another user of the server replaces with a symbolic link during the export cannot bring in a file from outside the WordPress directory; a file that keeps changing is left out and counted, and a named pipe no longer stops the export
 * **Documentation**: The README no longer says that another local user cannot predict the export directory's name, and recommends a private `WP_TEMP_DIR` on a server with other local users
 * **Architecture**: The WP-CLI identity check no longer tests for device and inode fields that a successful `stat()` always returns; a failed `stat()` is still refused, and behavior is unchanged
 

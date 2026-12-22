@@ -210,7 +210,7 @@ final class ArchiveTest extends SseTestCase {
 
 	public function test_a_file_is_written_as_a_tar_entry(): void {
 		$archive = $this->export_dir . '/files.tar.gz';
-		$source  = $this->write( $this->export_dir . '/readme.txt', 'Hello' );
+		$source  = (string) realpath( $this->write( $this->export_dir . '/readme.txt', 'Hello' ) );
 		$handle  = gzopen( $archive, 'wb6' );
 
 		$this->assertTrue( esse_write_tar_file_entry( $handle, $source, 'wp-content/readme.txt', $archive ) );
@@ -230,6 +230,82 @@ final class ArchiveTest extends SseTestCase {
 		gzclose( $handle );
 
 		$this->assertSame( '', gzdecode( (string) file_get_contents( $archive ) ), 'Nothing is written for it.' );
+	}
+
+	/**
+	 * A directory that became a link after the containment check does not lead out of the site.
+	 *
+	 * @return void
+	 */
+	public function test_a_file_behind_a_directory_that_became_a_link_is_left_out(): void {
+		$site    = (string) realpath( $this->make_temporary_directory() );
+		$outside = (string) realpath( $this->make_temporary_directory() );
+		$path    = $site . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'notes.txt';
+		mkdir( dirname( $path ) );
+		$this->write( $path, 'Inside' );
+		$this->write( $outside . '/notes.txt', 'Outside' );
+		$archive = $this->export_dir . '/files.tar.gz';
+
+		$handle = gzopen( $archive, 'wb6' );
+		$this->assertTrue( esse_write_tar_file_entry( $handle, $path, 'uploads/notes.txt', $archive ) );
+		gzclose( $handle );
+		$this->assertStringContainsString( 'Inside', (string) gzdecode( (string) file_get_contents( $archive ) ) );
+
+		// Not every Windows account can create a symbolic link.
+		if ( 'Windows' === PHP_OS_FAMILY ) {
+			return;
+		}
+
+		rename( dirname( $path ), $site . '/moved' );
+		symlink( $outside, dirname( $path ) );
+		$this->assertSame( 'Outside', file_get_contents( $path ) );
+
+		$handle = gzopen( $archive, 'wb6' );
+		$this->assertTrue( esse_write_tar_file_entry( $handle, $path, 'uploads/notes.txt', $archive ) );
+		gzclose( $handle );
+		$this->assertSame( '', gzdecode( (string) file_get_contents( $archive ) ), 'Nothing is written for it.' );
+		$this->assertSame( 1, esse_get_skipped_export_entry_counts()['unreadable'] );
+	}
+
+	/**
+	 * An open file counts as unchanged only while its path names the same file.
+	 *
+	 * @return void
+	 */
+	public function test_an_open_file_is_compared_with_its_path(): void {
+		$directory = (string) realpath( $this->make_temporary_directory() );
+		$first     = $directory . DIRECTORY_SEPARATOR . 'first.txt';
+		$second    = $directory . DIRECTORY_SEPARATOR . 'second.txt';
+		$this->write( $first, 'same' );
+		$this->write( $second, 'same' );
+
+		$handle = fopen( $first, 'rb' );
+		$this->assertTrue( esse_is_opened_export_source_unchanged( $handle, $first ) );
+		$this->assertFalse( esse_is_opened_export_source_unchanged( $handle, $second ), 'Another file with the same content.' );
+		$this->assertFalse( esse_is_opened_export_source_unchanged( $handle, $directory . DIRECTORY_SEPARATOR . 'missing.txt' ) );
+		$this->assertFalse( esse_is_opened_export_source_unchanged( $handle, $directory . DIRECTORY_SEPARATOR . '.' . DIRECTORY_SEPARATOR . 'first.txt' ), 'A path that is not resolved.' );
+		fclose( $handle );
+	}
+
+	/**
+	 * A named pipe that took a file's place is left out, and opening it does not wait for a writer.
+	 *
+	 * @return void
+	 */
+	public function test_a_named_pipe_does_not_block_the_export(): void {
+		$path    = (string) realpath( $this->make_temporary_directory() ) . DIRECTORY_SEPARATOR . 'pipe';
+		$archive = $this->export_dir . '/files.tar.gz';
+		$reason  = 'special';
+		if ( ! function_exists( 'posix_mkfifo' ) || ! posix_mkfifo( $path, 0600 ) ) {
+			$reason = 'unreadable';
+		}
+
+		$handle = gzopen( $archive, 'wb6' );
+		$this->assertTrue( esse_write_tar_file_entry( $handle, $path, 'pipe', $archive ) );
+		gzclose( $handle );
+
+		$this->assertSame( '', gzdecode( (string) file_get_contents( $archive ) ) );
+		$this->assertSame( 1, esse_get_skipped_export_entry_counts()[ $reason ] );
 	}
 
 	/**
