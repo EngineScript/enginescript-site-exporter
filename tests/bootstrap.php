@@ -884,6 +884,16 @@ function wp_get_upload_dir() {
 }
 
 /**
+ * Set the status of the response.
+ *
+ * @param int $code HTTP status.
+ * @return void
+ */
+function status_header( $code ) {
+	http_response_code( $code );
+}
+
+/**
  * Change the current user.
  *
  * @param int $user_id User ID.

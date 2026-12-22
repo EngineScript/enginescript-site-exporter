@@ -129,16 +129,17 @@ Deployment facts:
 
 - paths: `includes/download.php`, `includes/security.php`
 - reached by: P1, P2, P4
-- input: GET `file`, `export_dir`, `_wpnonce` (download); POST `file`, `export_dir`, `_wpnonce` (delete).
+- input: GET `file`, `export_dir`, `_wpnonce`, and the `Range`, `If-Range`, and `If-Match` headers (download); POST `file`, `export_dir`, `_wpnonce` (delete).
 - invariants:
   - I22 Before any filesystem access, `check_admin_referer` runs with the action `sse_secure_download_` or `sse_delete_export_` followed by `<file>_<export_dir>`, then `esse_current_user_can_export_site()`. Enforced: `includes/download.php` `esse_handle_secure_download`, `esse_handle_export_deletion`.
   - I23 `file` must match `^[a-zA-Z0-9._-]+_enginescript_site_export_\d{8}_\d{6}\.zip\z` and rebuild to the same string. `export_dir` must match `^export-\d{8}_\d{6}-[a-f0-9]{32}\z`. Neither may contain `/` or `\`. Enforced: `includes/security.php` `esse_validate_filename_format`, `esse_validate_export_directory_name_format`; `includes/helpers.php` `esse_is_engine_script_archive_filename`.
   - I24 The resolved path must have the `zip` extension and lie inside the real export base directory. Enforced: `includes/security.php` `esse_validate_filepath`, `esse_check_path_within_base`.
   - I25 A download refuses symlinks. `lstat` and `stat` must agree on a non-empty regular file. After `fopen`, the handle's `fstat` and a second path check must match the device, inode, and size that were validated. Enforced: `includes/security.php` `esse_get_export_file_native_identity`; `includes/download.php` `esse_open_validated_export_download`.
-  - I26 Before streaming, output buffers are emptied and `headers_sent()` is checked. The response is `application/zip`, an attachment (quotes removed, RFC 5987 name), `nosniff`, and `no-store`. Enforced: `includes/download.php` `esse_prepare_download_output`, `esse_set_download_headers`.
-  - I27 Each user may download one export per minute; the limit starts only once the file is open. Enforced: `includes/download.php` `esse_check_download_rate_limit`, `esse_start_file_download`.
+  - I26 Before streaming, output buffers are emptied and `headers_sent()` is checked. The response is `application/zip`, an attachment (quotes removed, RFC 5987 name), `nosniff`, and `no-store`. Enforced: `includes/download.php` `esse_prepare_download_output`, `esse_get_download_headers`.
+  - I27 Each user may start one download per minute; the limit starts only once the file is open. The continuation of a download is not limited or recorded again. It must start after the first byte and name the archive's entity tag, a keyed hash that only an earlier answer for this archive gives. Enforced: `includes/download.php` `esse_check_download_rate_limit`, `esse_get_permitted_download_range`, `esse_get_requested_download_range`, `esse_start_file_download`.
+  - I47 The range headers are read only after the checks of I22 to I24, and the opened file is checked again (I25). One range with a start is accepted, as at most 18 digits, and is cut to the file size; any other form gets the whole file. Enforced: `includes/download.php` `esse_get_requested_download_range`.
   - I28 Deletion goes through `wp_delete_file_from_directory( $filepath, $export_dir )`. Enforced: `includes/cleanup.php` `esse_safely_delete_file`.
-- sinks: `fopen`/`fpassthru`, `wp_delete_file_from_directory`.
+- sinks: `fopen`/`stream_copy_to_stream`, `wp_delete_file_from_directory`.
 
 ### S6 Scheduled cleanup, recovery, deactivation, uninstall
 

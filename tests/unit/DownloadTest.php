@@ -53,6 +53,7 @@ final class DownloadTest extends SseTestCase {
 	 */
 	protected function tearDown(): void {
 		$_GET = array();
+		unset( $_SERVER['REQUEST_METHOD'], $_SERVER['HTTP_RANGE'], $_SERVER['HTTP_IF_RANGE'], $_SERVER['HTTP_IF_MATCH'] );
 		parent::tearDown();
 	}
 
@@ -166,11 +167,119 @@ final class DownloadTest extends SseTestCase {
 		$this->assertFalse( esse_download_file_identity_matches( $identity, array_merge( $identity, array( 'inode' => 3 ) ) ) );
 	}
 
-	public function test_download_headers_can_be_set_for_any_name(): void {
-		$this->expectNotToPerformAssertions();
+	public function test_download_headers_describe_the_file_and_the_part(): void {
+		$range   = array(
+			'start'      => 0,
+			'length'     => 10,
+			'is_partial' => false,
+		);
+		$headers = esse_get_download_headers( 'a"b.zip', 10, $range, '"tag"' );
 
-		esse_set_download_headers( 'a"b.zip', 10 );
-		esse_set_download_headers( 'notes.txt', -5 );
+		$this->assertContains( 'Content-Type: application/zip', $headers );
+		$this->assertContains( 'Content-Disposition: attachment; filename="ab.zip"; filename*=UTF-8\'\'a%22b.zip', $headers );
+		$this->assertContains( 'Content-Length: 10', $headers );
+		$this->assertContains( 'Accept-Ranges: bytes', $headers );
+		$this->assertContains( 'ETag: "tag"', $headers );
+		$this->assertStringNotContainsString( 'Content-Range', implode( "\n", $headers ) );
+
+		$range = array(
+			'start'      => 4,
+			'length'     => 6,
+			'is_partial' => true,
+		);
+		$part  = esse_get_download_headers( 'notes.txt', 10, $range, '"tag"' );
+		$this->assertContains( 'Content-Type: application/octet-stream', $part );
+		$this->assertContains( 'Content-Length: 6', $part );
+		$this->assertContains( 'Content-Range: bytes 4-9/10', $part );
+	}
+
+	/**
+	 * Set the headers of a download request; {tag} stands for the archive's entity tag.
+	 *
+	 * @param array<string, string> $headers Keys of $_SERVER and their values.
+	 * @return array<string, mixed>|WP_Error What esse_get_requested_download_range() makes of them.
+	 */
+	private function request_range( array $headers ): array|WP_Error {
+		$file = esse_validate_export_file_for_download( self::ARCHIVE, $this->directory_name );
+		unset( $_SERVER['HTTP_RANGE'], $_SERVER['HTTP_IF_RANGE'], $_SERVER['HTTP_IF_MATCH'] );
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		foreach ( $headers as $name => $value ) {
+			$_SERVER[ $name ] = addslashes( str_replace( '{tag}', esse_get_download_entity_tag( $file ), $value ) );
+		}
+
+		return esse_get_requested_download_range( $file );
+	}
+
+	/**
+	 * Requests with a range: start, length, whether a part is sent, whether it continues a download.
+	 *
+	 * @return array<string, array{array<string, string>, array{int, int, bool, bool}}> Cases.
+	 */
+	public static function range_requests(): array {
+		$whole = array( 0, 64, false, false );
+
+		return array(
+			'no range'                          => array( array(), $whole ),
+			'Chromium continues a download'     => array( array( 'HTTP_RANGE' => 'bytes=60-', 'HTTP_IF_RANGE' => '{tag}' ), array( 60, 4, true, true ) ),
+			'Firefox continues a download'      => array( array( 'HTTP_RANGE' => 'bytes=60-', 'HTTP_IF_MATCH' => '{tag}' ), array( 60, 4, true, true ) ),
+			'one of several tags'               => array( array( 'HTTP_RANGE' => 'bytes=1-', 'HTTP_IF_MATCH' => '"a", {tag}' ), array( 1, 63, true, true ) ),
+			'a range without a tag is new'      => array( array( 'HTTP_RANGE' => 'bytes=1-' ), array( 1, 63, true, false ) ),
+			'any tag is not a known tag'        => array( array( 'HTTP_RANGE' => 'bytes=1-', 'HTTP_IF_MATCH' => '*' ), array( 1, 63, true, false ) ),
+			'from the first byte is new'        => array( array( 'HTTP_RANGE' => 'bytes=0-', 'HTTP_IF_RANGE' => '{tag}' ), array( 0, 64, true, false ) ),
+			'a middle part'                     => array( array( 'HTTP_RANGE' => 'bytes=10-19' ), array( 10, 10, true, false ) ),
+			'an end after the file'             => array( array( 'HTTP_RANGE' => 'bytes=10-999' ), array( 10, 54, true, false ) ),
+			'the tag of another file'           => array( array( 'HTTP_RANGE' => 'bytes=60-', 'HTTP_IF_RANGE' => '"other"' ), $whole ),
+			'a weak tag'                        => array( array( 'HTTP_RANGE' => 'bytes=60-', 'HTTP_IF_RANGE' => 'W/{tag}' ), $whole ),
+			'an end before the start'           => array( array( 'HTTP_RANGE' => 'bytes=9-3' ), $whole ),
+			'several ranges'                    => array( array( 'HTTP_RANGE' => 'bytes=0-1,5-6' ), $whole ),
+			'the last bytes'                    => array( array( 'HTTP_RANGE' => 'bytes=-5' ), $whole ),
+			'another unit'                      => array( array( 'HTTP_RANGE' => 'items=1-' ), $whole ),
+			'a number that would overflow'      => array( array( 'HTTP_RANGE' => 'bytes=99999999999999999999-' ), $whole ),
+			'a method other than GET'           => array( array( 'HTTP_RANGE' => 'bytes=60-', 'REQUEST_METHOD' => 'HEAD' ), $whole ),
+		);
+	}
+
+	/**
+	 * Only one range with a start is used, and only the entity tag makes it a continuation.
+	 *
+	 * @param array<string, string>         $headers  Request headers.
+	 * @param array{int, int, bool, bool}   $expected Start, length, partial, continuation.
+	 * @return void
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'range_requests' )]
+	public function test_requested_range( array $headers, array $expected ): void {
+		$this->assertSame( $expected, array_values( $this->request_range( $headers ) ) );
+	}
+
+	public function test_conditions_that_cannot_be_met_are_refused(): void {
+		$file = esse_validate_export_file_for_download( self::ARCHIVE, $this->directory_name );
+
+		$this->request_range( array( 'HTTP_RANGE' => 'bytes=64-' ) );
+		$this->assertSame( 416, $this->expect_die( static fn () => esse_get_permitted_download_range( $file ) )->status );
+
+		$this->request_range( array( 'HTTP_RANGE' => 'bytes=1-', 'HTTP_IF_MATCH' => '"other"' ) );
+		$this->assertSame( 412, $this->expect_die( static fn () => esse_get_permitted_download_range( $file ) )->status );
+	}
+
+	public function test_only_a_continuation_is_allowed_within_a_minute(): void {
+		$file = esse_validate_export_file_for_download( self::ARCHIVE, $this->directory_name );
+		esse_start_download_rate_limit();
+
+		$this->request_range( array( 'HTTP_RANGE' => 'bytes=60-' ) );
+		$this->assertSame( 429, $this->expect_die( static fn () => esse_get_permitted_download_range( $file ) )->status );
+
+		$this->request_range( array( 'HTTP_RANGE' => 'bytes=60-', 'HTTP_IF_RANGE' => '{tag}' ) );
+		$this->assertSame( 60, esse_get_permitted_download_range( $file )['start'] );
+	}
+
+	public function test_entity_tag_differs_between_archives_and_shows_no_path(): void {
+		$file = esse_validate_export_file_for_download( self::ARCHIVE, $this->directory_name );
+		$tag  = esse_get_download_entity_tag( $file );
+
+		$this->assertMatchesRegularExpression( '/^"[a-f0-9]+"\z/', $tag );
+		foreach ( array( 'filesize' => 65, 'inode' => -1, 'device' => -1, 'filepath' => 'other' ) as $field => $value ) {
+			$this->assertNotSame( $tag, esse_get_download_entity_tag( array_merge( $file, array( $field => $value ) ) ), $field );
+		}
 	}
 
 	public function test_an_opened_download_is_streamed_whole_and_its_handle_closed(): void {
@@ -178,7 +287,7 @@ final class DownloadTest extends SseTestCase {
 
 		$streamed = $this->capture(
 			static function () use ( $opened ): void {
-				esse_output_file_content( $opened['handle'], $opened['filename'], $opened['filesize'] );
+				esse_output_file_content( $opened['handle'], $opened['filename'], 0, $opened['filesize'] );
 			}
 		);
 
@@ -187,14 +296,20 @@ final class DownloadTest extends SseTestCase {
 		$this->assertStringNotContainsString( 'ended before the expected byte count', $this->stored_log() );
 	}
 
-	public function test_a_download_request_clears_other_output_records_the_download_and_ends(): void {
+	/**
+	 * Run one download request in its own process.
+	 *
+	 * @param string ...$arguments Further arguments of tests/download-request.php.
+	 * @return array{string, array<string, mixed>} The response body and the report.
+	 */
+	private function download_in_own_process( string ...$arguments ): array {
 		$work   = $this->make_temporary_directory();
 		$report = $work . '/report.json';
 		$pipes  = array();
 
 		// The command is this PHP and a script of the suite; nothing in it comes from outside the test.
 		// nosemgrep: php.lang.security.exec-use.exec-use, php_exec_rule-exec-use
-		$process = proc_open( array( PHP_BINARY, dirname( __DIR__ ) . '/download-request.php', $work, $report ), array( 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ), $pipes );
+		$process = proc_open( array( PHP_BINARY, dirname( __DIR__ ) . '/download-request.php', $work, $report, ...$arguments ), array( 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ), $pipes );
 		$this->assertIsResource( $process );
 		$output = (string) stream_get_contents( $pipes[1] );
 		$errors = (string) stream_get_contents( $pipes[2] );
@@ -203,8 +318,24 @@ final class DownloadTest extends SseTestCase {
 		$status = proc_close( $process );
 
 		$this->assertSame( 0, $status, $errors );
-		$this->assertSame( str_repeat( 'z', 64 ), $output, 'Only the file reaches the response; buffered output from before is dropped.' );
-		$result = json_decode( (string) file_get_contents( $report ), true );
+
+		return array( $output, json_decode( (string) file_get_contents( $report ), true ) );
+	}
+
+	public function test_a_continued_download_sends_the_rest_and_is_not_recorded_again(): void {
+		list( $output, $result ) = $this->download_in_own_process( 'continue' );
+
+		$this->assertSame( 'tail', $output );
+		$this->assertSame( 206, $result['status'] );
+		$this->assertFalse( $result['rate_limited'] );
+		$this->assertStringNotContainsString( 'Export downloaded', $result['log'] );
+	}
+
+	public function test_a_download_request_clears_other_output_records_the_download_and_ends(): void {
+		list( $output, $result ) = $this->download_in_own_process();
+
+		$this->assertSame( str_repeat( 'z', 60 ) . 'tail', $output, 'Only the file reaches the response; buffered output from before is dropped.' );
+		$this->assertNotSame( 206, $result['status'] );
 		$this->assertSame( 0, $result['buffers'], 'No output buffer is left.' );
 		$this->assertTrue( $result['rate_limited'], 'The rate limit started.' );
 		$this->assertStringContainsString( 'Export downloaded: ' . self::ARCHIVE, $result['log'] );
@@ -216,7 +347,7 @@ final class DownloadTest extends SseTestCase {
 
 		$streamed = $this->capture(
 			static function () use ( $handle ): void {
-				esse_output_file_content( $handle, self::ARCHIVE, 65 );
+				esse_output_file_content( $handle, self::ARCHIVE, 0, 65 );
 			}
 		);
 
@@ -229,7 +360,7 @@ final class DownloadTest extends SseTestCase {
 
 		$refusal = $this->expect_die(
 			static function () use ( $file ): void {
-				esse_serve_file_download( array_merge( $file, array( 'filesize' => 1 ) ) );
+				esse_serve_file_download( array_merge( $file, array( 'filesize' => 1 ) ), esse_get_requested_download_range( $file ) );
 			}
 		);
 

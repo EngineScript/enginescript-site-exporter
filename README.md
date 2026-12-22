@@ -123,6 +123,12 @@ Each export is written inside a random private child directory with private file
 
 The plugin schedules deletion for 2 hours after creation, which leaves time to notice that a long export has finished and to download it, but limits how long sensitive data remains on the server. Actual deletion depends on WordPress cron running successfully, so it may occur later. If a system cron job runs WordPress cron, run it as the same user as the website's PHP: cleanup leaves an export directory that belongs to another user alone, also when it runs as root. Download the archive promptly and delete it manually when finished. If `DISABLE_WP_CRON` is enabled, configure an external cron runner. Deactivating the plugin deletes every export at once, because an inactive plugin can no longer delete them.
 
+### What can I do when a download is cut off?
+
+Use the resume button in your browser's download list: the download continues where it stopped, as long as you are logged in and the export has not been deleted. A server can end a long download at its request time limit, and then the browser reports a network error. Continuing does not count toward the limit of one download per minute.
+
+The web server must pass the browser's `Range`, `If-Range`, and `If-Match` headers on to PHP. nginx removes them in every location that has `fastcgi_cache` enabled, also when the cache is bypassed. On such a server, `/wp-admin/admin-post.php` needs a location without `fastcgi_cache`; otherwise a download that was cut off has to start again.
+
 ### Can I create multiple exports?
 
 Yes, sequentially. Only one export can run at a time within a single-site installation or the current multisite network. Each export uses a separate random private directory. The one-at-a-time rule relies on a database lock and on reading the current state of the database, so it is not supported on installations that send reads to database replicas.

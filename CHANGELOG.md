@@ -9,6 +9,7 @@ see the current README and Security Policy for supported behavior and guidance.
 ### Features
 
 - **Export in the Background**: The export now runs in a WP-CLI process of its own, started by the "Export Site" button. Before, it ran inside the web request, and the server stopped it at its own time limit, such as PHP-FPM's `request_terminate_timeout` or the web server's proxy timeout, often without an explanation on the page. The page now shows the current step and reloads when the export has ended. It can be closed in the meantime, and the result is shown once to the user who started the export. The plugin's own limits, such as 30 minutes of processing time, still apply. No new requirement is added: WP-CLI, `setsid`, and `sh` were already needed for the database dump.
+- **Downloads Can Be Continued**: A download that was cut off, for example at the server's request time limit, can now be continued with the browser's resume button. Before, the browser threw the partial file away and had to start again, so an archive that took longer to download than the server allows could not be downloaded at all. The exporter now sends an entity tag and answers requests for the rest of the file. A continuation needs the same login and nonce as the download, is not limited to one per minute, and is not recorded as another download. The web server must pass the `Range`, `If-Range`, and `If-Match` headers on to PHP; nginx removes them where `fastcgi_cache` is enabled, as the README explains.
 
 ### Changes
 

@@ -45,12 +45,110 @@ function esse_handle_secure_download(): void {
 		esse_wp_die( $validation->get_error_message(), 404 );
 	}
 
-	// Rate limiting check. The limit is consumed later, once the file has been opened.
-	if ( ! esse_check_download_rate_limit() ) {
+	esse_serve_file_download( $validation, esse_get_permitted_download_range( $validation ) );
+}
+
+/**
+ * Gets the part of the archive to send, or ends the request when it cannot be sent now.
+ *
+ * @since 2.1.4
+ * @param array{filename:string,filepath:string,filesize:int,device:int,inode:int} $file_data Validated file information.
+ * @return array{start:int,length:int,is_partial:bool,is_continuation:bool} Part of the file to send.
+ */
+function esse_get_permitted_download_range( array $file_data ): array {
+	$range = esse_get_requested_download_range( $file_data );
+	if ( is_wp_error( $range ) ) {
+		$is_unsatisfiable = 'download_range_invalid' === $range->get_error_code();
+		if ( $is_unsatisfiable ) {
+			header( 'Content-Range: bytes */' . $file_data['filesize'] );
+		}
+		esse_wp_die( $range->get_error_message(), $is_unsatisfiable ? 416 : 412 );
+	}
+
+	// The limit is consumed later, once the file has been opened. The rest of a download that was cut off is not a new download.
+	if ( ! $range['is_continuation'] && ! esse_check_download_rate_limit() ) {
 		esse_wp_die( __( 'You can download one export per minute. Please wait before trying again.', 'enginescript-site-exporter' ), 429 );
 	}
 
-	esse_serve_file_download( $validation );
+	return $range;
+}
+
+/**
+ * Reads one header of the download request.
+ *
+ * @since 2.1.4
+ * @param string $name Header name as a key of $_SERVER.
+ * @psalm-param 'REQUEST_METHOD'|'HTTP_RANGE'|'HTTP_IF_RANGE'|'HTTP_IF_MATCH' $name
+ * @return string Cleaned value, or an empty string when the header is absent.
+ */
+function esse_get_download_request_header( string $name ): string {
+	return sanitize_text_field( esse_normalize_string_value( wp_unslash( $_SERVER[ $name ] ?? '' ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_text_field() cleans the value; the function inside it only narrows the type.
+}
+
+/**
+ * Gets the entity tag of an export archive.
+ *
+ * A browser sends the tag back when it continues a download that was cut off, so the rest is only
+ * added to the same file. The tag is a keyed hash and shows nothing about the server.
+ *
+ * @since 2.1.4
+ * @param array{filename:string,filepath:string,filesize:int,device:int,inode:int} $file_data Validated file information.
+ * @return string Quoted strong entity tag.
+ */
+function esse_get_download_entity_tag( array $file_data ): string {
+	$identity = [ 'sse-download', $file_data['filepath'], $file_data['filesize'], $file_data['device'], $file_data['inode'] ];
+
+	return '"' . wp_hash( implode( '|', $identity ) ) . '"';
+}
+
+/**
+ * Works out which part of the archive a request asks for.
+ *
+ * One range with a start is supported, which is what browsers send to continue a download. Any
+ * other form gets the whole file, as RFC 9110 allows.
+ *
+ * A request counts as a continuation only when it names the entity tag, which its sender can only
+ * know from an earlier download of this archive.
+ *
+ * @since 2.1.4
+ * @param array{filename:string,filepath:string,filesize:int,device:int,inode:int} $file_data Validated file information.
+ * @return array{start:int,length:int,is_partial:bool,is_continuation:bool}|WP_Error Part to send, or an error when the condition or the range cannot be met.
+ */
+function esse_get_requested_download_range( array $file_data ): array|WP_Error {
+	$entity_tag = esse_get_download_entity_tag( $file_data );
+	$if_match   = esse_get_download_request_header( 'HTTP_IF_MATCH' );
+	$if_range   = esse_get_download_request_header( 'HTTP_IF_RANGE' );
+	$is_match   = in_array( $entity_tag, array_map( trim( ... ), explode( ',', $if_match ) ), true );
+	if ( '' !== $if_match && '*' !== $if_match && ! $is_match ) {
+		return new WP_Error( 'download_identity_changed', __( 'The export file changed before the download and was not served.', 'enginescript-site-exporter' ) );
+	}
+
+	$whole_file = [
+		'start'           => 0,
+		'length'          => $file_data['filesize'],
+		'is_partial'      => false,
+		'is_continuation' => false,
+	];
+	$is_usable  = 'GET' === esse_get_download_request_header( 'REQUEST_METHOD' ) && ( '' === $if_range || $if_range === $entity_tag );
+	if ( ! $is_usable || 1 !== preg_match( '/^bytes=(\d{1,18})-(\d{0,18})\z/', esse_get_download_request_header( 'HTTP_RANGE' ), $matches ) ) {
+		return $whole_file;
+	}
+
+	$start = (int) $matches[1];
+	$end   = '' === $matches[2] ? $file_data['filesize'] - 1 : (int) $matches[2];
+	if ( '' !== $matches[2] && $end < $start ) {
+		return $whole_file;
+	}
+	if ( $start >= $file_data['filesize'] ) {
+		return new WP_Error( 'download_range_invalid', __( 'The requested part of the export file does not exist.', 'enginescript-site-exporter' ) );
+	}
+
+	return [
+		'start'           => $start,
+		'length'          => min( $end, $file_data['filesize'] - 1 ) - $start + 1,
+		'is_partial'      => true,
+		'is_continuation' => $start > 0 && ( $is_match || $if_range === $entity_tag ),
+	];
 }
 
 /**
@@ -130,13 +228,17 @@ function esse_start_download_rate_limit(): void {
 }
 
 /**
- * Sets appropriate headers for file download.
+ * Gets the headers of a download response.
  *
- * @since 2.0.0
- * @param string $filename  The filename for download.
- * @param int    $filesize  The file size in bytes.
+ * @since 2.1.4
+ * @param string $filename   The filename for download.
+ * @param int    $filesize   Size of the whole file in bytes.
+ * @param array  $range      Part of the file that is sent.
+ * @param string $entity_tag Entity tag of the file.
+ * @psalm-param array{start:int,length:int,is_partial:bool,...} $range
+ * @return list<string> Header lines.
  */
-function esse_set_download_headers( string $filename, int $filesize ): void {
+function esse_get_download_headers( string $filename, int $filesize, array $range, string $entity_tag ): array {
 	// Security: Set safe Content-Type based on file extension to prevent XSS.
 	$file_extension = strtolower( pathinfo( $filename, PATHINFO_EXTENSION ) );
 	$content_type   = match ( $file_extension ) {
@@ -146,14 +248,24 @@ function esse_set_download_headers( string $filename, int $filesize ): void {
 	};
 
 	// Security: Set headers to prevent XSS and ensure proper download behavior.
-	header( 'Content-Type: ' . $content_type );
-	header( 'Content-Disposition: attachment; filename="' . str_replace( '"', '', $filename ) . '"; filename*=UTF-8\'\'' . rawurlencode( $filename ) );
-	header( 'Content-Length: ' . max( 0, $filesize ) );
-	header( 'Cache-Control: no-cache, no-store, must-revalidate' );
-	header( 'Pragma: no-cache' );
-	header( 'Expires: 0' );
-	header( 'X-Content-Type-Options: nosniff' ); // Security: Prevent MIME sniffing.
-	header( 'X-Frame-Options: DENY' ); // Security: Prevent framing.
+	$headers = [
+		'Content-Type: ' . $content_type,
+		'Content-Disposition: attachment; filename="' . str_replace( '"', '', $filename ) . '"; filename*=UTF-8\'\'' . rawurlencode( $filename ),
+		'Content-Length: ' . $range['length'],
+		// A browser continues a download that was cut off only when it has both of these.
+		'Accept-Ranges: bytes',
+		'ETag: ' . $entity_tag,
+		'Cache-Control: no-cache, no-store, must-revalidate',
+		'Pragma: no-cache',
+		'Expires: 0',
+		'X-Content-Type-Options: nosniff', // Security: Prevent MIME sniffing.
+		'X-Frame-Options: DENY', // Security: Prevent framing.
+	];
+	if ( $range['is_partial'] ) {
+		$headers[] = 'Content-Range: bytes ' . $range['start'] . '-' . ( $range['start'] + $range['length'] - 1 ) . '/' . $filesize;
+	}
+
+	return $headers;
 }
 
 /**
@@ -279,19 +391,21 @@ function esse_prepare_download_output(): true|WP_Error {
 }
 
 /**
- * Streams the exact opened file content, and logs whether all of it was sent.
+ * Streams the requested part of the opened file, and logs whether all of it was sent.
  *
  * @since 2.0.0
- * @param resource $handle        Validated open file handle.
- * @param string   $filename      Filename for logging.
- * @param int      $expected_size Expected streamed byte count.
+ * @param resource $handle   Validated open file handle.
+ * @param string   $filename Filename for logging.
+ * @param int      $start    First byte to send.
+ * @param int      $length   Number of bytes to send.
  * @SuppressWarnings("PHPMD.ErrorControlOperator")
  */
-function esse_output_file_content( $handle, string $filename, int $expected_size ): void {
-	$streamed_bytes = @fpassthru( $handle ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Stream failure must not inject warning text into an attachment response.
+function esse_output_file_content( $handle, string $filename, int $start, int $length ): void {
+	$output         = fopen( 'php://output', 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- The response, not a file.
+	$streamed_bytes = false === $output ? false : @stream_copy_to_stream( $handle, $output, $length, $start ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Stream failure must not inject warning text into an attachment response.
 	fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closing the exact local download handle.
 
-	if ( $streamed_bytes !== $expected_size ) {
+	if ( $streamed_bytes !== $length ) {
 		esse_log( 'Secure file download stream ended before the expected byte count: ' . $filename, 'error' );
 	} else {
 		esse_log( 'Secure file download served from an identity-checked handle: ' . $filename, 'info' );
@@ -301,11 +415,14 @@ function esse_output_file_content( $handle, string $filename, int $expected_size
 /**
  * Opens a download, starts its rate limit, records it, and sends its headers.
  *
+ * The continuation of a download is part of that download: it is not limited or recorded again.
+ *
  * @since 2.1.4
  * @param array{filename:string,filepath:string,filesize:int,device:int,inode:int} $file_data Validated file information.
+ * @param array{start:int,length:int,is_partial:bool,is_continuation:bool}         $range     Part of the file to send.
  * @return array{handle:resource,filename:string,filesize:int} Opened download.
  */
-function esse_start_file_download( array $file_data ): array {
+function esse_start_file_download( array $file_data, array $range ): array {
 	$opened_file = esse_open_validated_export_download( $file_data );
 	if ( is_wp_error( $opened_file ) ) {
 		esse_record_activity( 'Export download refused: ' . $opened_file->get_error_message() );
@@ -319,9 +436,17 @@ function esse_start_file_download( array $file_data ): array {
 	}
 
 	// Record and start the rate limit before any output: nothing can be stored once the file is streaming.
-	esse_start_download_rate_limit();
-	esse_record_activity( 'Export downloaded: ' . $opened_file['filename'] );
-	esse_set_download_headers( $opened_file['filename'], $opened_file['filesize'] );
+	if ( ! $range['is_continuation'] ) {
+		esse_start_download_rate_limit();
+		esse_record_activity( 'Export downloaded: ' . $opened_file['filename'] );
+	}
+
+	if ( $range['is_partial'] ) {
+		status_header( 206 );
+	}
+	foreach ( esse_get_download_headers( $opened_file['filename'], $opened_file['filesize'], $range, esse_get_download_entity_tag( $file_data ) ) as $header ) {
+		header( $header );
+	}
 
 	return $opened_file;
 }
@@ -331,11 +456,12 @@ function esse_start_file_download( array $file_data ): array {
  *
  * @since 2.0.0
  * @param array{filename:string,filepath:string,filesize:int,device:int,inode:int} $file_data Validated file information.
+ * @param array{start:int,length:int,is_partial:bool,is_continuation:bool}         $range     Part of the file to send.
  * @SuppressWarnings("PHPMD.ExitExpression") The request ends when the file has been sent.
  */
-function esse_serve_file_download( array $file_data ): never {
-	$opened_file = esse_start_file_download( $file_data );
-	esse_output_file_content( $opened_file['handle'], $opened_file['filename'], $opened_file['filesize'] );
+function esse_serve_file_download( array $file_data, array $range ): never {
+	$opened_file = esse_start_file_download( $file_data, $range );
+	esse_output_file_content( $opened_file['handle'], $opened_file['filename'], $range['start'], $range['length'] );
 
 	exit;
 }
