@@ -47,7 +47,7 @@ The downloaded ZIP is named `<site>_enginescript_site_export_<timestamp>.zip`.
 
 Exports require 64-bit PHP 8.3 or higher with ZipArchive and gzip (zlib) support, plus direct local filesystem access through the WordPress Filesystem API and a private writable temporary directory outside every web-served directory (the WordPress directory, the content and uploads directories, and the document root).
 
-Database exports require a POSIX host with PHP's POSIX functions, a trusted `/usr/bin/setsid` or `/bin/setsid` executable, and WP-CLI at a trusted configured path. These prerequisites let the exporter stop the complete WP-CLI/database-client process group on failure or timeout; unsupported hosts fail closed before process launch.
+Database exports require a POSIX host with PHP's POSIX functions, trusted `setsid` and `sh` executables in `/usr/bin` or `/bin`, and WP-CLI at a trusted configured path. These prerequisites let the exporter stop the complete WP-CLI/database-client process group on failure, on timeout, or when the PHP process is killed; unsupported hosts fail closed before process launch.
 
 == Frequently Asked Questions ==
 
@@ -130,6 +130,7 @@ Released entries describe their historical versions, including earlier tool resu
 * **Security**: The files archive checks each file again after opening it, so a directory that another user of the server replaces with a symbolic link during the export cannot bring in a file from outside the WordPress directory; a file that keeps changing is left out and counted, and a named pipe no longer stops the export
 * **Security**: WP-CLI gets only the `PATH` directories that other local users cannot write to, so another user of the server cannot plant a `php` or database client program that then runs as the web server's user; PHP and the database client must be in a directory that passes this check
 * **Security**: WP-CLI and every directory above it must be owned by root or by the user PHP runs as; a read-only file of another user no longer passes, because its owner can make it writable again and change it. The directories that hold a symbolic link to WP-CLI are checked too
+* **Security**: When the server kills the PHP process during the database dump, WP-CLI and the database client stop at once; before, they continued without the time, size, and free-space limits until the dump was complete
 * **Documentation**: The README no longer says that another local user cannot predict the export directory's name, and recommends a private `WP_TEMP_DIR` on a server with other local users
 * **Architecture**: The WP-CLI identity check no longer tests for device and inode fields that a successful `stat()` always returns; a failed `stat()` is still refused, and behavior is unchanged
 

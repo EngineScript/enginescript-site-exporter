@@ -174,10 +174,42 @@ function esse_get_executable_identity( string $path ): array|WP_Error {
 }
 
 /**
- * Gets a trusted command prefix that creates an owned POSIX process group.
+ * Gets the trusted command for a standard system program.
  *
- * BusyBox selects the applet from its first argument when the trusted
- * `setsid` path resolves to the shared BusyBox executable.
+ * BusyBox selects the applet from its first argument when the trusted path
+ * resolves to the shared BusyBox executable.
+ *
+ * @since 2.1.4
+ * @param string $name Program name, such as `setsid`.
+ * @return array<int,string> Command, or an empty array when no trusted program is found.
+ * @phpstan-return list<string>
+ * @psalm-return list<string>
+ */
+function esse_get_trusted_system_command( string $name ): array {
+	foreach ( [ '/usr/bin/', '/bin/' ] as $directory ) {
+		$validated_path = esse_validate_wp_cli_executable_path( $directory . $name );
+		if ( is_wp_error( $validated_path ) ) {
+			continue;
+		}
+
+		return 'busybox' === wp_basename( $validated_path )
+			? [ $validated_path, $name ]
+			: [ $validated_path ];
+	}
+
+	return [];
+}
+
+/**
+ * Gets a trusted command prefix that creates an owned and supervised POSIX process group.
+ *
+ * `setsid` puts the command in a session of its own, so whatever kills the PHP
+ * worker does not reach it. A fixed shell script therefore runs the command
+ * and, beside it, a watcher that reads from the script's standard input. That
+ * input is a pipe that only PHP holds open and never writes to. The system
+ * closes it when the PHP process ends for any reason, and the watcher then
+ * kills the whole group. The command is passed as separate arguments, which
+ * the shell does not interpret.
  *
  * @since 2.1.1
  * @return array<int,string>|WP_Error Process-group launcher command prefix.
@@ -185,23 +217,29 @@ function esse_get_executable_identity( string $path ): array|WP_Error {
  * @psalm-return non-empty-list<string>|WP_Error
  */
 function esse_get_wp_cli_process_group_launcher(): array|WP_Error {
-	foreach ( [ '/usr/bin/setsid', '/bin/setsid' ] as $launcher_path ) {
-		$resolved_path = realpath( $launcher_path );
-		if ( false === $resolved_path || ! esse_wp_cli_has_safe_parent_directories( $launcher_path ) ) {
-			continue;
-		}
-
-		$validated_path = esse_validate_wp_cli_executable_path( $resolved_path );
-		if ( is_wp_error( $validated_path ) ) {
-			continue;
-		}
-
-		return 'busybox' === wp_basename( $validated_path )
-			? [ $validated_path, 'setsid' ]
-			: [ $validated_path ];
+	$launcher = esse_get_trusted_system_command( 'setsid' );
+	$shell    = esse_get_trusted_system_command( 'sh' );
+	if ( [] === $launcher || [] === $shell ) {
+		return new WP_Error( 'wp_cli_process_supervision_unavailable', __( 'Secure process execution is disabled on this server.', 'enginescript-site-exporter' ) );
 	}
 
-	return new WP_Error( 'wp_cli_process_supervision_unavailable', __( 'Secure process execution is disabled on this server.', 'enginescript-site-exporter' ) );
+	// The watcher starts first, and is reaped at the end so that no process of the group is left.
+	// Joined here, so that the line endings of this file cannot get into the script.
+	$supervisor = implode(
+		"\n",
+		[
+			'exec 3<&0 </dev/null',
+			'{ read -r line <&3; kill -9 0; } >/dev/null 2>&1 &',
+			'watcher=$!',
+			'"$@" 3<&- &',
+			'wait "$!"',
+			'status=$?',
+			'{ kill -9 "$watcher"; wait "$watcher"; } 2>/dev/null',
+			'exit "$status"',
+		]
+	);
+
+	return [ ...$launcher, ...$shell, '-c', $supervisor, 'esse-supervisor' ];
 }
 
 /**
@@ -397,14 +435,16 @@ function esse_get_wp_cli_process_environment( string $private_directory ): array
  * Starts a WP-CLI child and configures its pipes for bounded monitoring.
  *
  * The child starts in the filesystem root, so WP-CLI finds no project
- * configuration in a directory that someone else can write to.
+ * configuration in a directory that someone else can write to. The caller must
+ * keep the returned stop pipe open while the child runs: closing it kills the
+ * child's process group.
  *
  * @since 2.1.1
  * @param array  $command           Command and arguments.
  * @param string $private_directory Private export directory of this export.
  * @phpstan-param non-empty-list<string> $command
  * @psalm-param non-empty-list<string> $command
- * @return array{process:resource,process_group_id:int,pipes:array<int,resource>}|WP_Error Open process data or error.
+ * @return array{process:resource,process_group_id:int,pipes:array<int,resource>,stop_pipe:resource}|WP_Error Open process data or error.
  */
 function esse_open_wp_cli_process( array $command, string $private_directory ): array|WP_Error {
 	$launcher = esse_get_wp_cli_process_group_launcher();
@@ -441,10 +481,8 @@ function esse_open_wp_cli_process( array $command, string $private_directory ): 
 		return new WP_Error( 'wp_cli_process_supervision_failed', __( 'The WP-CLI database export could not be stopped safely.', 'enginescript-site-exporter' ) );
 	}
 
-	if ( isset( $pipes[0] ) ) {
-		fclose( $pipes[0] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close child stdin to signal EOF; WP_Filesystem has no process-pipe API.
-		unset( $pipes[0] );
-	}
+	$stop_pipe = $pipes[0];
+	unset( $pipes[0] );
 	foreach ( $pipes as $pipe ) {
 		stream_set_blocking( $pipe, false );
 	}
@@ -454,6 +492,7 @@ function esse_open_wp_cli_process( array $command, string $private_directory ): 
 		'process'          => $process,
 		'process_group_id' => $process_group_id,
 		'pipes'            => $pipes,
+		'stop_pipe'        => $stop_pipe,
 	];
 }
 
@@ -596,6 +635,7 @@ function esse_run_wp_cli_process( array $command, array $expected_identity, stri
 	$process          = $opened_process['process'];
 	$process_group_id = $opened_process['process_group_id'];
 	$pipes            = $opened_process['pipes'];
+	$owned_pipes      = [ ...$pipes, $opened_process['stop_pipe'] ];
 	$monitor          = esse_monitor_wp_cli_process( $process, $process_group_id, $pipes, $output_path, $timeout );
 	$output           = $monitor['output'];
 	$exit_code        = $monitor['exit_code'];
@@ -603,7 +643,7 @@ function esse_run_wp_cli_process( array $command, array $expected_identity, stri
 	if ( ! $monitor['process_is_stopped'] ) {
 		$termination = esse_terminate_wp_cli_process( $process, $process_group_id, $pipes, $output );
 		if ( is_wp_error( $termination ) ) {
-			esse_close_wp_cli_process_pipes( $pipes );
+			esse_close_wp_cli_process_pipes( $owned_pipes );
 			return $termination;
 		}
 
@@ -612,7 +652,7 @@ function esse_run_wp_cli_process( array $command, array $expected_identity, stri
 	}
 
 	$output = esse_drain_process_output( $pipes, $output );
-	esse_close_wp_cli_process_pipes( $pipes );
+	esse_close_wp_cli_process_pipes( $owned_pipes );
 
 	$close_code = proc_close( $process );
 	if ( $exit_code < 0 ) {
