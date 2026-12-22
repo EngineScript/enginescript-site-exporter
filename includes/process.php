@@ -87,7 +87,7 @@ function esse_get_configured_wp_cli_path(): string {
  * @return string|WP_Error Resolved executable path on success, WP_Error on failure.
  */
 function esse_validate_wp_cli_executable_path( string $path ): string|WP_Error {
-	if ( '' === $path || ! esse_is_absolute_path( $path ) ) {
+	if ( ! esse_is_absolute_path( $path ) ) {
 		return new WP_Error( 'wp_cli_invalid_path', __( 'The configured WP-CLI path must be absolute.', 'enginescript-site-exporter' ) );
 	}
 
@@ -113,7 +113,8 @@ function esse_validate_wp_cli_executable_path( string $path ): string|WP_Error {
 		return new WP_Error( 'wp_cli_unsafe_owner', __( 'The ownership of the WP-CLI executable is not trusted.', 'enginescript-site-exporter' ) );
 	}
 
-	if ( ! esse_wp_cli_has_safe_parent_directories( $resolved_path ) ) {
+	// The directories of the path as given count too: whoever can write there can replace a link.
+	if ( ! esse_wp_cli_has_safe_parent_directories( $path ) || ! esse_wp_cli_has_safe_parent_directories( $resolved_path ) ) {
 		return new WP_Error( 'wp_cli_unsafe_parent', __( 'The WP-CLI executable is located below an untrusted writable directory.', 'enginescript-site-exporter' ) );
 	}
 
@@ -121,10 +122,10 @@ function esse_validate_wp_cli_executable_path( string $path ): string|WP_Error {
 }
 
 /**
- * Checks that every parent of a WP-CLI executable has trusted permissions.
+ * Checks that every parent of a WP-CLI executable has a trusted owner and permissions.
  *
  * @since 2.1.1
- * @param string $path Resolved executable path.
+ * @param string $path Absolute executable path.
  * @return bool True when every parent directory is trusted.
  */
 function esse_wp_cli_has_safe_parent_directories( string $path ): bool {
@@ -134,7 +135,7 @@ function esse_wp_cli_has_safe_parent_directories( string $path ): bool {
 		$permissions = esse_get_filesystem_mode( $directory );
 		$owner       = fileowner( $directory );
 
-		if ( false === $permissions || false === $owner || 0 !== ( $permissions & 0022 ) ) {
+		if ( false === $permissions || false === $owner || 0 !== ( $permissions & 0022 ) || ! esse_is_trusted_executable_owner( $owner ) ) {
 			return false;
 		}
 
@@ -685,12 +686,27 @@ function esse_wp_cli_has_safe_mode( string $path ): bool {
 }
 
 /**
+ * Checks whether a user may own an executable that this process runs, or a directory above it.
+ *
+ * An owner can always restore the write bit, so read-only permissions say
+ * nothing about a file of another user. Only root and the user that PHP runs
+ * as are trusted. Without the posix extension only root is; the database
+ * export needs that extension anyway.
+ *
+ * @since 2.1.4
+ * @param int $owner Numeric user ID of the owner.
+ * @return bool True for root and for the effective user of this process.
+ */
+function esse_is_trusted_executable_owner( int $owner ): bool {
+	return 0 === $owner || ( function_exists( 'posix_geteuid' ) && posix_geteuid() === $owner );
+}
+
+/**
  * Checks whether a WP-CLI executable has trusted ownership.
  *
- * Root-owned executables may be owner-writable. Non-root executables must not be
- * owner-writable. That rule catches an executable that was left writable by
- * mistake. It does not bind the file's owner, who can restore the write bit,
- * so an executable owned by the web server's user is only as safe as that user.
+ * Root-owned executables may be owner-writable. An executable of the user that
+ * PHP runs as must not be, which catches one that was left writable by mistake.
+ * An executable of any other user is refused.
  *
  * @since 2.1.1
  * @param string $path Resolved executable path.
@@ -702,7 +718,7 @@ function esse_wp_cli_has_safe_owner( string $path ): bool {
 	$owner       = @fileowner( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Native numeric UID is required because WP_Filesystem_Direct::owner() reports root UID 0 as failure; replacement races fail closed.
 	$permissions = esse_get_filesystem_mode( $path );
 
-	if ( false === $owner || false === $permissions ) {
+	if ( false === $owner || false === $permissions || ! esse_is_trusted_executable_owner( $owner ) ) {
 		return false;
 	}
 
