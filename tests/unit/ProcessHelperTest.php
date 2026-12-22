@@ -14,6 +14,8 @@
  */
 final class ProcessHelperTest extends SseTestCase {
 
+	private const OTHER_USER = 65534;
+
 	/**
 	 * Use the real-filesystem double.
 	 *
@@ -35,6 +37,57 @@ final class ProcessHelperTest extends SseTestCase {
 		$this->assertSame( 'wp_cli_invalid_path', esse_validate_wp_cli_executable_path( '' )->get_error_code() );
 		$this->assertSame( 'wp_cli_invalid_path', esse_validate_wp_cli_executable_path( 'bin/wp' )->get_error_code() );
 		$this->assertSame( 'wp_cli_not_executable', esse_validate_wp_cli_executable_path( '/no/such/wp-cli-' . bin2hex( random_bytes( 4 ) ) )->get_error_code() );
+	}
+
+	public function test_only_root_and_the_php_user_may_own_an_executable(): void {
+		$this->assertTrue( esse_is_trusted_executable_owner( 0 ) );
+		$this->assertFalse( esse_is_trusted_executable_owner( self::OTHER_USER ) );
+
+		if ( function_exists( 'posix_geteuid' ) ) {
+			$this->assertTrue( esse_is_trusted_executable_owner( posix_geteuid() ) );
+		}
+	}
+
+	public function test_read_only_executable_or_directory_of_another_user_is_refused(): void {
+		$file = $this->make_temporary_directory() . '/wp';
+		file_put_contents( $file, '' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+		chmod( $file, 0555 );
+		$this->assertTrue( esse_wp_cli_has_safe_owner( $file ), 'Read-only and owned by the user PHP runs as.' );
+
+		// Only root can give a file to another user.
+		if ( ! function_exists( 'posix_geteuid' ) || 0 !== posix_geteuid() ) {
+			chmod( $file, 0644 ); // Windows cannot delete a read-only file.
+			return;
+		}
+
+		chown( $file, self::OTHER_USER );
+		$this->assertFalse( esse_wp_cli_has_safe_owner( $file ) );
+
+		// Outside the temporary directory, which is refused for being open to every user.
+		$directory = '/run/sse-unit-' . bin2hex( random_bytes( 7 ) );
+		mkdir( $directory, 0555 );
+		$as_root = esse_wp_cli_has_safe_parent_directories( $directory . '/wp' );
+		chown( $directory, self::OTHER_USER );
+		clearstatcache();
+		$as_other = esse_wp_cli_has_safe_parent_directories( $directory . '/wp' );
+		rmdir( $directory );
+
+		$this->assertTrue( $as_root );
+		$this->assertFalse( $as_other );
+	}
+
+	public function test_link_in_a_directory_others_can_write_to_is_refused(): void {
+		// Windows has no trusted system executable to link to.
+		if ( '/' !== DIRECTORY_SEPARATOR ) {
+			$this->assertSame( 'wp_cli_not_executable', esse_validate_wp_cli_executable_path( '/usr/bin/env' )->get_error_code() );
+			return;
+		}
+
+		$link = $this->make_temporary_directory() . '/wp';
+		symlink( '/usr/bin/env', $link );
+
+		$this->assertSame( realpath( '/usr/bin/env' ), esse_validate_wp_cli_executable_path( '/usr/bin/env' ) );
+		$this->assertSame( 'wp_cli_unsafe_parent', esse_validate_wp_cli_executable_path( $link )->get_error_code() );
 	}
 
 	public function test_configured_path_is_validated_when_no_trusted_location_holds_wp_cli(): void {
