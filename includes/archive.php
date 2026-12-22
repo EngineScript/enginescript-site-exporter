@@ -1054,6 +1054,62 @@ function esse_write_tar_directory_entry( $archive_handle, SplFileInfo $file_info
 }
 
 /**
+ * Checks that an open file is the one that its checked path still names.
+ *
+ * Between the containment check and the open, whoever can write to a directory of the site can
+ * replace that directory with a symbolic link, and the open then follows it out of the site. PHP
+ * remembers resolved directories for a while, so the whole cache is cleared: clearing it for one
+ * file keeps its directories. The path must still resolve to itself, which it does only when no
+ * part of it is a link, and name the file that was opened.
+ *
+ * @since 2.1.4
+ * @param resource $source_handle Open source file handle.
+ * @param string   $file_path     Resolved source file path that passed the containment check.
+ * @return bool True when the open file is the one at that path.
+ * @SuppressWarnings("PHPMD.ErrorControlOperator")
+ */
+function esse_is_opened_export_source_unchanged( $source_handle, string $file_path ): bool {
+	clearstatcache( true );
+	if ( realpath( $file_path ) !== $file_path ) {
+		return false;
+	}
+
+	$handle_stat = fstat( $source_handle );
+	$path_stat   = @lstat( $file_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A file that vanished after it was opened is skipped.
+
+	return false !== $handle_stat && false !== $path_stat && $handle_stat['dev'] === $path_stat['dev'] && $handle_stat['ino'] === $path_stat['ino'];
+}
+
+/**
+ * Opens a source file and checks that the path was not redirected.
+ *
+ * A site can replace a file at any moment, as a cache does, so a changed file is opened again a
+ * few times before it is given up.
+ *
+ * @since 2.1.4
+ * @param string $file_path Resolved source file path that passed the containment check.
+ * @return resource|false Open file handle, or false when the file cannot be opened safely.
+ * @SuppressWarnings("PHPMD.ErrorControlOperator")
+ */
+function esse_open_export_source_file( string $file_path ) {
+	for ( $attempt = 0; $attempt < 3; ++$attempt ) {
+		// The "n" flag opens without blocking, so a named pipe put in the file's place cannot stop the export.
+		$source_handle = @fopen( $file_path, 'rbn' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen,WordPress.PHP.NoSilencedErrors.Discouraged -- A site file that cannot be opened is skipped and counted; large files must be streamed.
+		if ( false === $source_handle ) {
+			return false;
+		}
+
+		if ( esse_is_opened_export_source_unchanged( $source_handle, $file_path ) ) {
+			return $source_handle;
+		}
+
+		fclose( $source_handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closing the local file handle opened above; WP_Filesystem cannot stream.
+	}
+
+	return false;
+}
+
+/**
  * Opens a file and writes it as one archive entry.
  *
  * @since 2.1.1
@@ -1062,13 +1118,12 @@ function esse_write_tar_directory_entry( $archive_handle, SplFileInfo $file_info
  * @param string   $relative_path  Relative path in the archive.
  * @param string   $archive_path   Generated tar.gz path.
  * @return true|WP_Error True when written or skipped, WP_Error when the export must stop.
- * @SuppressWarnings("PHPMD.ErrorControlOperator")
  */
 function esse_write_tar_file_entry( $archive_handle, string $file_path, string $relative_path, string $archive_path ): true|WP_Error {
-	$source_handle = @fopen( $file_path, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen,WordPress.PHP.NoSilencedErrors.Discouraged -- A site file that cannot be opened is skipped and counted; large files must be streamed.
+	$source_handle = esse_open_export_source_file( $file_path );
 	if ( false === $source_handle ) {
 		esse_count_skipped_export_entry( 'unreadable' );
-		esse_log( 'Skipping file that could not be opened: ' . $file_path, 'warning' );
+		esse_log( 'Skipping file that could not be opened or was replaced meanwhile: ' . $file_path, 'warning' );
 		return true;
 	}
 
