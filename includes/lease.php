@@ -662,6 +662,31 @@ function esse_renew_current_export_lease( bool $force = false ): true|WP_Error {
 }
 
 /**
+ * Takes over a lease from the request that acquired it.
+ *
+ * The stored value always changes, so the request can no longer release the lease.
+ *
+ * @since 2.1.4
+ * @param array $lease Stored lease data.
+ * @psalm-param array{owner:string,started_at:int,heartbeat_at:int,expires_at:int,export_dir_name:string} $lease
+ * @return array{owner:string,started_at:int,heartbeat_at:int,expires_at:int,export_dir_name:string}|WP_Error Updated lease data.
+ */
+function esse_claim_export_lease( array $lease ): array|WP_Error {
+	$heartbeat = max( time(), $lease['heartbeat_at'] + 1 );
+	$lifetime  = esse_get_export_lease_lifetime();
+	if ( $lifetime >= PHP_INT_MAX - $heartbeat ) {
+		return new WP_Error( 'export_lease_lost', __( 'The export lost its lock, so it was stopped.', 'enginescript-site-exporter' ) );
+	}
+
+	$updated_lease                 = $lease;
+	$updated_lease['heartbeat_at'] = $heartbeat;
+	$updated_lease['expires_at']   = $heartbeat + $lifetime;
+	$updated                       = esse_compare_and_update_export_lease( $lease, $updated_lease );
+
+	return is_wp_error( $updated ) ? $updated : $updated_lease;
+}
+
+/**
  * Records the generated directory on an owned export lease.
  *
  * @since 2.1.1

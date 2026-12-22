@@ -233,12 +233,11 @@ final class RequestAndLimitTest extends SseTestCase {
 	}
 
 	/**
-	 * With nothing skipped, or no counts at all, the notice adds no line.
+	 * With nothing skipped, the notice adds no line.
 	 *
 	 * @return void
 	 */
 	public function test_no_notice_line_when_nothing_was_left_out(): void {
-		$this->assertSame( array(), esse_get_skipped_entries_notice_lines( null ) );
 		$this->assertSame( array(), esse_get_skipped_entries_notice_lines( esse_get_empty_skipped_export_entry_counts() ) );
 	}
 

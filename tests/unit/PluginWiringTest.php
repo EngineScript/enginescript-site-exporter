@@ -38,6 +38,7 @@ final class PluginWiringTest extends SseTestCase {
 			'network_admin_menu'             => 'esse_network_admin_menu',
 			'admin_enqueue_scripts'          => 'esse_enqueue_admin_assets',
 			'admin_post_sse_export_site'     => 'esse_handle_export',
+			'wp_ajax_sse_export_status'      => 'esse_handle_export_status',
 			'admin_post_sse_secure_download' => 'esse_handle_secure_download',
 			'admin_post_sse_delete_export'   => 'esse_handle_export_deletion',
 			'sse_delete_export_file'         => 'esse_delete_export_file_handler',

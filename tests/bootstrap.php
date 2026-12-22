@@ -832,6 +832,90 @@ function check_admin_referer() {
 	return 1;
 }
 
+/**
+ * Check the nonce of a background request, as WordPress does when it must not end the request.
+ *
+ * @return int|false
+ */
+function check_ajax_referer() {
+	return $GLOBALS['sse_test']['valid_nonce'] ? 1 : false;
+}
+
+/**
+ * End the request with a JSON error: throws, so the test sees the body and the status.
+ *
+ * @param mixed $data   Data.
+ * @param int   $status HTTP status.
+ * @return never
+ * @throws Sse_Test_Die_Exception Always.
+ */
+function wp_send_json_error( $data = null, $status = 200 ) {
+	throw new Sse_Test_Die_Exception( (string) json_encode( array( 'success' => false, 'data' => $data ) ), $status ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Stands in for WordPress.
+}
+
+/**
+ * End the request with a JSON result: throws, so the test sees the body and the status.
+ *
+ * @param mixed $data Data.
+ * @return never
+ * @throws Sse_Test_Die_Exception Always.
+ */
+function wp_send_json_success( $data = null ) {
+	throw new Sse_Test_Die_Exception( (string) json_encode( array( 'success' => true, 'data' => $data ) ), 200 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Stands in for WordPress.
+}
+
+/**
+ * Build an address of the site.
+ *
+ * @param string $path Path.
+ * @return string
+ */
+function home_url( $path = '' ) {
+	return 'https://example.com' . $path;
+}
+
+/**
+ * Get the uploads location.
+ *
+ * @return array{basedir:string}
+ */
+function wp_get_upload_dir() {
+	return array( 'basedir' => ABSPATH . 'wp-content/uploads' );
+}
+
+/**
+ * Change the current user.
+ *
+ * @param int $user_id User ID.
+ * @return void
+ */
+function wp_set_current_user( $user_id ) {
+	$GLOBALS['sse_test']['user_id'] = $user_id;
+}
+
+/**
+ * Record a switch to a user's language.
+ *
+ * @param int $user_id User ID.
+ * @return true
+ */
+function switch_to_user_locale( $user_id ) {
+	$GLOBALS['sse_test']['locale_user'] = $user_id;
+	return true;
+}
+
+/**
+ * Describe a duration in hours or seconds.
+ *
+ * @param int $from Start.
+ * @param int $to   End.
+ * @return string
+ */
+function human_time_diff( $from, $to ) {
+	$seconds = abs( $to - $from );
+	return $seconds >= HOUR_IN_SECONDS ? round( $seconds / HOUR_IN_SECONDS ) . ' hours' : $seconds . ' seconds';
+}
+
 // --- Stored values --------------------------------------------------------------
 
 /**
@@ -855,6 +939,32 @@ function get_option( $name, $default_value = false ) {
 function update_option( $name, $value ) {
 	$GLOBALS['sse_test']['options'][ $name ] = $value;
 	return true;
+}
+
+/**
+ * Get a network option. Like WordPress, a single site reads its own option.
+ *
+ * @param int    $network_id    Network ID.
+ * @param string $name          Option name.
+ * @param mixed  $default_value Value when the option does not exist.
+ * @return mixed
+ */
+function get_network_option( $network_id, $name, $default_value = false ) {
+	unset( $network_id );
+	return get_option( $name, $default_value );
+}
+
+/**
+ * Store a network option. Like WordPress, a single site stores its own option.
+ *
+ * @param int    $network_id Network ID.
+ * @param string $name       Option name.
+ * @param mixed  $value      Value.
+ * @return true
+ */
+function update_network_option( $network_id, $name, $value ) {
+	unset( $network_id );
+	return update_option( $name, $value );
 }
 
 /**

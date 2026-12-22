@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-22T06:57:38+00:00\n"
+"POT-Creation-Date: 2026-12-22T07:34:04+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: enginescript-site-exporter\n"
@@ -36,16 +36,20 @@ msgstr ""
 msgid "Site Exporter"
 msgstr ""
 
-#: includes/admin-page.php:181
+#: includes/admin-page.php:203
 msgid "Site export successfully created!"
 msgstr ""
 
-#: includes/admin-page.php:185
+#: includes/admin-page.php:208
 msgid "Download it from the list of available exports on this page."
 msgstr ""
 
-#. translators: %s: number of files or directories
 #: includes/admin-page.php:210
+msgid "It has already been deleted from the server."
+msgstr ""
+
+#. translators: %s: number of files or directories
+#: includes/admin-page.php:232
 #, php-format
 msgid "%s unreadable file or directory"
 msgid_plural "%s unreadable files or directories"
@@ -53,7 +57,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of symbolic links
-#: includes/admin-page.php:214
+#: includes/admin-page.php:236
 #, php-format
 msgid "%s symbolic link"
 msgid_plural "%s symbolic links"
@@ -61,7 +65,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of special files
-#: includes/admin-page.php:218
+#: includes/admin-page.php:240
 #, php-format
 msgid "%s special file such as a socket or named pipe"
 msgid_plural "%s special files such as sockets or named pipes"
@@ -69,7 +73,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of files or directories
-#: includes/admin-page.php:222
+#: includes/admin-page.php:244
 #, php-format
 msgid "%s file or directory with a backslash in its name"
 msgid_plural "%s files or directories with a backslash in their names"
@@ -77,7 +81,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of files
-#: includes/admin-page.php:226
+#: includes/admin-page.php:248
 #, php-format
 msgid "%s file over the size limit"
 msgid_plural "%s files over the size limit"
@@ -85,12 +89,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %l: list of counted entries, for example "2 symbolic links and 1 file over the size limit"
-#: includes/admin-page.php:232
+#: includes/admin-page.php:254
 msgid "Left out of the export: %l."
 msgstr ""
 
 #. translators: %s: number of files
-#: includes/admin-page.php:236
+#: includes/admin-page.php:258
 #, php-format
 msgid "%s file changed while it was read and may be incomplete in the export."
 msgid_plural "%s files changed while they were read and may be incomplete in the export."
@@ -98,179 +102,185 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: archive file name
-#: includes/admin-page.php:307
+#: includes/admin-page.php:329
 #, php-format
 msgid "Download %s"
 msgstr ""
 
 #. translators: %s: archive file name
-#: includes/admin-page.php:309
+#: includes/admin-page.php:331
 #, php-format
 msgid "Delete %s"
 msgstr ""
 
-#: includes/admin-page.php:313
+#: includes/admin-page.php:335
 msgid "Download Export File"
 msgstr ""
 
-#: includes/admin-page.php:319
+#: includes/admin-page.php:341
 msgid "Are you sure you want to delete this export file?"
 msgstr ""
 
-#: includes/admin-page.php:326
+#: includes/admin-page.php:348
 msgid "Delete Export File"
 msgstr ""
 
-#: includes/admin-page.php:342
+#: includes/admin-page.php:364
 msgid "Available exports"
 msgstr ""
 
-#: includes/admin-page.php:344
+#: includes/admin-page.php:366
 msgid "No exports are available. A finished export is listed here until it is deleted."
 msgstr ""
 
-#: includes/admin-page.php:347
+#: includes/admin-page.php:369
 msgid "Exports that can be downloaded or deleted"
 msgstr ""
 
-#: includes/admin-page.php:350
+#: includes/admin-page.php:372
 msgid "File"
 msgstr ""
 
-#: includes/admin-page.php:351
+#: includes/admin-page.php:373
 msgid "Size"
 msgstr ""
 
-#: includes/admin-page.php:352
+#: includes/admin-page.php:374
 msgid "Created"
 msgstr ""
 
-#: includes/admin-page.php:353
+#: includes/admin-page.php:375
 msgid "Actions"
 msgstr ""
 
-#: includes/admin-page.php:380
+#: includes/admin-page.php:402
 msgid "System"
 msgstr ""
 
 #. translators: %d: user ID
-#: includes/admin-page.php:389
+#: includes/admin-page.php:411
 #, php-format
 msgid "User %d (no longer exists)"
 msgstr ""
 
-#: includes/admin-page.php:401
+#: includes/admin-page.php:423
 msgid "Activity"
 msgstr ""
 
-#: includes/admin-page.php:402
+#: includes/admin-page.php:424
 msgid "Error"
 msgstr ""
 
-#: includes/admin-page.php:403
+#: includes/admin-page.php:425
 msgid "Security"
 msgstr ""
 
-#: includes/admin-page.php:418
+#: includes/admin-page.php:440
 msgid "Recent activity"
 msgstr ""
 
-#: includes/admin-page.php:419
+#: includes/admin-page.php:441
 msgid "Up to 20 exports, downloads, deletions, errors, and security events from the last seven days, newest first."
 msgstr ""
 
-#: includes/admin-page.php:421
+#: includes/admin-page.php:443
 msgid "No activity has been recorded."
 msgstr ""
 
-#: includes/admin-page.php:424
+#: includes/admin-page.php:446
 msgid "Recent exporter activity"
 msgstr ""
 
-#: includes/admin-page.php:427
+#: includes/admin-page.php:449
 msgid "Time"
 msgstr ""
 
-#: includes/admin-page.php:428
+#: includes/admin-page.php:450
 msgid "User"
 msgstr ""
 
-#: includes/admin-page.php:429
+#: includes/admin-page.php:451
 msgid "Type"
 msgstr ""
 
-#: includes/admin-page.php:430
+#: includes/admin-page.php:452
 msgid "Details"
 msgstr ""
 
-#: includes/admin-page.php:459
+#: includes/admin-page.php:481
 msgid "This page is not served over HTTPS. A downloaded export travels unencrypted, and it contains the whole database and wp-config.php."
 msgstr ""
 
-#: includes/admin-page.php:481
+#: includes/admin-page.php:503
 msgid "You can still create the export, and it remains a complete backup. Importing it with EngineScript will stop until this is corrected."
 msgstr ""
 
-#: includes/admin-page.php:517
+#: includes/admin-page.php:551
+msgid "The export runs in the background on the server, so you can leave this page and come back later. This page reloads when the export has ended."
+msgstr ""
+
+#: includes/admin-page.php:563
 msgid "You do not have permission to view this page."
 msgstr ""
 
-#: includes/admin-page.php:535
+#: includes/admin-page.php:583
 msgid "Create an export"
 msgstr ""
 
-#: includes/admin-page.php:540
+#: includes/admin-page.php:590
 msgid "Click the button below to generate an EngineScript-compatible site archive containing your WordPress files and the database."
 msgstr ""
 
-#: includes/admin-page.php:541
+#: includes/admin-page.php:591
 msgid "Warning:"
 msgstr ""
 
-#: includes/admin-page.php:541
-msgid "This can take a long time and consume significant server resources, especially on large sites. Ensure your server has sufficient disk space and execution time."
+#: includes/admin-page.php:591
+msgid "This can take a long time and consume significant server resources, especially on large sites. Ensure your server has sufficient disk space."
 msgstr ""
 
 #. translators: %s: directory path.
-#: includes/admin-page.php:547
+#: includes/admin-page.php:597
 #, php-format
 msgid "Exports are stored in this private server directory: %s"
 msgstr ""
 
-#: includes/admin-page.php:556
-msgid "The export is running. This can take several minutes. Keep this page open; it reloads when the export has finished."
+#: includes/admin-page.php:606
+msgid "The export is starting."
 msgstr ""
 
-#: includes/admin-page.php:565
+#: includes/admin-page.php:615
 msgid "Maximum File Size"
 msgstr ""
 
-#: includes/admin-page.php:574
+#: includes/admin-page.php:624
 msgid "Files larger than this size are excluded. \"No per-file limit\" removes this size filter, but other exclusions and overall export limits still apply."
 msgstr ""
 
-#: includes/admin-page.php:581
+#: includes/admin-page.php:631
 msgid "Export Site"
 msgstr ""
 
-#: includes/admin-page.php:588
+#: includes/admin-page.php:638
 msgid "This plugin is part of the EngineScript project."
 msgstr ""
 
-#: includes/admin-page.php:590
+#: includes/admin-page.php:640
 msgid "Visit the EngineScript GitHub page"
 msgstr ""
 
-#: includes/admin-page.php:591
+#: includes/admin-page.php:641
 msgid "(opens in a new tab)"
 msgstr ""
 
-#: includes/admin-page.php:595
+#: includes/admin-page.php:645
 msgid "Security Notice:"
 msgstr ""
 
-#: includes/admin-page.php:596
-msgid "An export contains the whole site: its files and its database, including password hashes and wp-config.php. Only administrators who can open this page can create or download one. Each export is scheduled for deletion 5 minutes after it is created. Deletion can be delayed if WordPress cron does not run, so download the export promptly and delete it when you are finished."
+#. translators: %s: duration, for example "2 hours".
+#: includes/admin-page.php:649
+#, php-format
+msgid "An export contains the whole site: its files and its database, including password hashes and wp-config.php. Only administrators who can open this page can create or download one. Each export is scheduled for deletion %s after it is created. Deletion can be delayed if WordPress cron does not run, so download the export promptly and delete it when you are finished."
 msgstr ""
 
 #: includes/archive.php:122
@@ -289,98 +299,153 @@ msgstr ""
 msgid "Exports require a 64-bit PHP runtime."
 msgstr ""
 
-#: includes/archive.php:253
+#: includes/archive.php:255
 msgid "Could not create the staging directories for the export."
 msgstr ""
 
-#: includes/archive.php:268
+#: includes/archive.php:270
 msgid "Could not verify the size of the generated export."
 msgstr ""
 
-#: includes/archive.php:284
-#: includes/archive.php:306
-#: includes/archive.php:332
-#: includes/export.php:328
-#: includes/export.php:393
+#: includes/archive.php:286
+#: includes/archive.php:308
+#: includes/archive.php:334
+#: includes/export.php:330
+#: includes/export.php:395
 msgid "The generated export exceeds the configured aggregate size limit."
 msgstr ""
 
-#: includes/archive.php:356
+#: includes/archive.php:358
 msgid "Could not compress the database dump."
 msgstr ""
 
-#: includes/archive.php:385
+#: includes/archive.php:387
 msgid "Could not open the database dump for compression."
 msgstr ""
 
-#: includes/archive.php:392
+#: includes/archive.php:394
 msgid "Could not create the compressed database file."
 msgstr ""
 
-#: includes/archive.php:405
+#: includes/archive.php:407
 msgid "The compressed database file was not created."
 msgstr ""
 
-#: includes/archive.php:410
+#: includes/archive.php:412
 msgid "Could not secure the permissions of the compressed database file."
 msgstr ""
 
-#: includes/archive.php:443
-#: includes/archive.php:458
-#: includes/archive.php:834
+#: includes/archive.php:445
+#: includes/archive.php:460
+#: includes/archive.php:836
 msgid "The WordPress files archive was not created."
 msgstr ""
 
-#: includes/archive.php:449
-#: includes/archive.php:463
+#: includes/archive.php:451
+#: includes/archive.php:465
 msgid "Could not secure the permissions of the files archive."
 msgstr ""
 
-#: includes/archive.php:506
+#: includes/archive.php:508
 msgid "Could not write the EngineScript export manifest."
 msgstr ""
 
-#: includes/archive.php:510
+#: includes/archive.php:512
 msgid "Could not secure the permissions of the EngineScript export manifest."
 msgstr ""
 
-#: includes/archive.php:589
-#: includes/archive.php:592
+#: includes/archive.php:591
+#: includes/archive.php:594
 msgid "Could not add the EngineScript directories to the ZIP archive."
 msgstr ""
 
-#: includes/archive.php:602
+#: includes/archive.php:604
 msgid "Could not add an EngineScript payload file to the ZIP archive."
 msgstr ""
 
-#: includes/archive.php:606
+#: includes/archive.php:608
 msgid "Could not store an EngineScript payload file in the ZIP archive without recompression."
 msgstr ""
 
-#: includes/archive.php:653
+#: includes/archive.php:655
 msgid "Could not finalize or save the ZIP archive."
 msgstr ""
 
-#: includes/archive.php:658
+#: includes/archive.php:660
 msgid "Could not secure the permissions of the ZIP archive."
 msgstr ""
 
 #. translators: %s: ZIP file name.
-#: includes/archive.php:697
+#: includes/archive.php:699
 #, php-format
 msgid "Could not create the ZIP file %s."
 msgstr ""
 
 #. translators: %s: error message
-#: includes/archive.php:896
+#: includes/archive.php:898
 #, php-format
 msgid "The files archive could not be completed: %s"
 msgstr ""
 
 #. translators: %s: file path
-#: includes/archive.php:1310
+#: includes/archive.php:1312
 #, php-format
 msgid "Could not add a file to the archive: %s"
+msgstr ""
+
+#: includes/background.php:308
+msgid "The export was interrupted before it was finished, for example by a server restart or because the server ran out of memory. Its files were removed. You can start a new export."
+msgstr ""
+
+#: includes/background.php:343
+msgid "exporting the database"
+msgstr ""
+
+#: includes/background.php:344
+msgid "archiving the files"
+msgstr ""
+
+#: includes/background.php:345
+msgid "creating the ZIP file"
+msgstr ""
+
+#. translators: 1: current step, for example "archiving the files", 2: time of day, for example "3:15 pm"
+#: includes/background.php:350
+#, php-format
+msgid "An export is running: %1$s. It started at %2$s."
+msgstr ""
+
+#: includes/background.php:351
+msgid "starting"
+msgstr ""
+
+#: includes/background.php:409
+#: includes/process.php:223
+#: includes/process.php:600
+msgid "Secure process execution is disabled on this server."
+msgstr ""
+
+#: includes/background.php:479
+#: includes/background.php:493
+msgid "The background export could not be started."
+msgstr ""
+
+#. translators: %s: output of WP-CLI
+#: includes/background.php:495
+#, php-format
+msgid "The background export could not be started. WP-CLI reported: %s"
+msgstr ""
+
+#: includes/background.php:618
+msgid "The background process did not find the private export directory."
+msgstr ""
+
+#: includes/background.php:641
+msgid "No prepared export was found. Start an export on the Site Exporter page."
+msgstr ""
+
+#: includes/background.php:651
+msgid "Another process is already running this export."
 msgstr ""
 
 #: includes/cleanup.php:105
@@ -435,136 +500,137 @@ msgstr ""
 msgid "The export file changed before the download and was not served."
 msgstr ""
 
-#: includes/export.php:40
+#: includes/export.php:42
 msgid "No per-file limit"
 msgstr ""
 
-#: includes/export.php:41
+#: includes/export.php:43
 msgid "100 MiB"
 msgstr ""
 
-#: includes/export.php:42
+#: includes/export.php:44
 msgid "500 MiB"
 msgstr ""
 
-#: includes/export.php:43
+#: includes/export.php:45
 msgid "1 GiB"
 msgstr ""
 
-#: includes/export.php:297
-#: includes/export.php:382
-#: includes/export.php:410
-#: includes/export.php:441
+#: includes/export.php:299
+#: includes/export.php:384
+#: includes/export.php:412
+#: includes/export.php:443
 msgid "The resource accounting of the export was not initialized."
 msgstr ""
 
-#: includes/export.php:303
+#: includes/export.php:305
 msgid "The export exceeded its configured processing time limit."
 msgstr ""
 
-#: includes/export.php:359
+#: includes/export.php:361
 msgid "The export stopped because its working directory was removed."
 msgstr ""
 
-#: includes/export.php:365
+#: includes/export.php:367
 msgid "The export stopped because the filesystem does not have enough free space."
 msgstr ""
 
-#: includes/export.php:416
+#: includes/export.php:418
 msgid "The export contains more files and directories than the configured limit allows."
 msgstr ""
 
-#: includes/export.php:421
+#: includes/export.php:423
 msgid "The export source exceeds the configured aggregate size limit."
 msgstr ""
 
-#: includes/export.php:556
+#: includes/export.php:497
 #: includes/lease.php:332
 #: includes/lease.php:366
 #: includes/lease.php:372
 #: includes/lease.php:625
 #: includes/lease.php:643
 #: includes/lease.php:652
-#: includes/lease.php:675
+#: includes/lease.php:678
+#: includes/lease.php:700
 msgid "The export lost its lock, so it was stopped."
 msgstr ""
 
-#: includes/export.php:676
+#: includes/export.php:613
 msgid "You do not have permission to perform this action."
 msgstr ""
 
 #. translators: 1: Site Address (URL) setting, 2: WordPress Address (URL) setting.
-#: includes/export.php:710
+#: includes/export.php:647
 #, php-format
 msgid "This site cannot be exported. EngineScript only hosts sites at the root of their domain, such as https://example.com. It does not support sites in a subfolder (such as /blog), or WordPress in its own folder (such as /wp). Site Address: %1$s. WordPress Address: %2$s."
 msgstr ""
 
-#: includes/export.php:735
+#: includes/export.php:672
 msgid "This site keeps wp-config.php outside the WordPress directory, so the file is not part of the export. The EngineScript importer needs wp-config.php in the export."
 msgstr ""
 
-#: includes/export.php:790
+#: includes/export.php:727
 msgid "The temporary directory is inside a web-served directory, so an export cannot be stored there safely. Define WP_TEMP_DIR in wp-config.php as a private, writable directory outside the web root, then try again."
 msgstr ""
 
-#: includes/export.php:800
+#: includes/export.php:737
 msgid "The export directory is inside a web-served directory. Define WP_TEMP_DIR in wp-config.php as a private, writable directory outside the web root, then try again."
 msgstr ""
 
-#: includes/export.php:817
+#: includes/export.php:754
 msgid "The export directory is not writable. Please adjust filesystem permissions."
 msgstr ""
 
-#: includes/export.php:843
+#: includes/export.php:780
 msgid "The export directory is a symbolic link and cannot be used safely."
 msgstr ""
 
-#: includes/export.php:849
+#: includes/export.php:786
 msgid "Could not create the export directory. Please verify filesystem permissions."
 msgstr ""
 
-#: includes/export.php:857
+#: includes/export.php:794
 #: includes/security.php:315
 msgid "The export directory exists but is not a safe private directory."
 msgstr ""
 
-#: includes/export.php:863
+#: includes/export.php:800
 msgid "The export directory belongs to another user, so it cannot be used safely. Remove it, or define WP_TEMP_DIR in wp-config.php as a private, writable directory, then try again."
 msgstr ""
 
-#: includes/export.php:868
+#: includes/export.php:805
 msgid "Could not secure the export directory permissions."
 msgstr ""
 
-#: includes/export.php:907
+#: includes/export.php:844
 msgid "Could not create a safe private export directory."
 msgstr ""
 
-#: includes/export.php:913
+#: includes/export.php:850
 msgid "Could not secure the private export directory permissions."
 msgstr ""
 
-#: includes/export.php:919
+#: includes/export.php:856
 msgid "Could not create a private export directory. Please verify filesystem permissions."
 msgstr ""
 
-#: includes/export.php:1053
+#: includes/export.php:985
 msgid "WP-CLI could not create the database export."
 msgstr ""
 
-#: includes/export.php:1058
+#: includes/export.php:990
 msgid "Could not secure the permissions of the database export file."
 msgstr ""
 
-#: includes/helpers.php:366
+#: includes/helpers.php:407
 msgid "Could not determine a private temporary directory for exports."
 msgstr ""
 
-#: includes/helpers.php:693
+#: includes/helpers.php:734
 msgid "Could not initialize the WordPress Filesystem API."
 msgstr ""
 
-#: includes/helpers.php:699
+#: includes/helpers.php:740
 msgid "This server does not provide the direct filesystem access required for secure exports."
 msgstr ""
 
@@ -628,11 +694,6 @@ msgstr ""
 msgid "Could not verify the WP-CLI executable identity."
 msgstr ""
 
-#: includes/process.php:223
-#: includes/process.php:591
-msgid "Secure process execution is disabled on this server."
-msgstr ""
-
 #: includes/process.php:368
 #: includes/process.php:481
 msgid "The WP-CLI database export could not be stopped safely."
@@ -642,7 +703,7 @@ msgstr ""
 msgid "Could not start the WP-CLI database export."
 msgstr ""
 
-#: includes/process.php:596
+#: includes/process.php:605
 msgid "WP-CLI changed after validation, so the export was stopped."
 msgstr ""
 
