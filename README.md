@@ -77,7 +77,7 @@ The downloaded ZIP is named `<site>_enginescript_site_export_<timestamp>.zip`.
 - 64-bit PHP 8.3 or higher with ZipArchive and gzip (zlib) support
 - Direct local filesystem access through the WordPress Filesystem API
 - Write access to a private WordPress temporary directory. If your host's temp directory is inside a web-served directory (the WordPress directory, the content or uploads directory, or the document root), define `WP_TEMP_DIR` as a private writable path outside the web root. The plugin does not fall back to the uploads directory.
-- WP-CLI installed at `/usr/local/bin/wp` or `/usr/bin/wp` for database exports. To use another trusted executable, define `SSE_WP_CLI_PATH` or filter `sse_wp_cli_path`; local paths must pass ownership and permission checks.
+- WP-CLI installed at `/usr/local/bin/wp` or `/usr/bin/wp` for database exports. To use another trusted executable, define `SSE_WP_CLI_PATH` or filter `sse_wp_cli_path`; local paths must pass ownership and permission checks. PHP and the database client (`mariadb-dump` or `mysqldump`) must be in a `PATH` directory that passes the same checks.
 - A POSIX host with PHP's POSIX functions and a trusted `/usr/bin/setsid` or `/bin/setsid` executable. Database exports run in an owned process group so timeouts stop WP-CLI and its database-client descendants; unsupported hosts fail closed before starting the process.
 
 ## Security Features
