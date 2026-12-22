@@ -76,6 +76,10 @@ The plugin schedules deletion for 5 minutes after creation to reduce the time se
 
 Yes, sequentially. Only one export can run at a time within a single-site installation or the current multisite network. Each export uses a separate random private directory. The one-at-a-time rule relies on a database lock and on reading the current state of the database, so it is not supported on installations that send reads to database replicas.
 
+= Can visitors use the site during an export? =
+
+Yes. The database dump does not lock the tables. InnoDB tables, the default type, are read from one consistent snapshot. Changes made during the dump to tables of another type, such as MyISAM, can be partly included. The files are archived after the database, so a file that is added or changed during the export can be newer than the database dump.
+
 = Does this include my themes and plugins? =
 
 The export includes eligible themes, plugins, uploads, and other files under the WordPress installation directory, plus the database dump. It skips symbolic links, unreadable entries, special files such as sockets and named pipes, version-control directories (`.git`, `.svn`, `.hg`), selected cache and temporary paths, certain hidden files, and files excluded by the chosen per-file size limit. Files outside that directory, such as a parent-directory `wp-config.php`, are not included. On multisite, the export covers the network database and shared installation, not just one blog.
@@ -122,6 +126,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 Released entries describe their historical versions, including earlier tool results and security claims. They are not guarantees about the current build; see the current installation instructions and FAQs for supported behavior.
 
 = 2.1.4 - Unreleased =
+* **Fix**: The database dump no longer locks the tables, so visitors can place orders, comment, and log in while a large site is exported. InnoDB tables are read from one consistent snapshot; changes made during the dump to tables of another type, such as MyISAM, can be partly included
 * **Security**: The files archive leaves out files and directories whose names contain a backslash, and the success notice counts them; on Linux such a name, like `a\..\..\etc\passwd`, could put a readable file from outside the WordPress directory into the archive, because the backslash was turned into a path separator after the containment check
 * **Security**: An existing export directory that another user owns is refused before its permissions are changed, so a local user cannot keep access to the export directory when PHP runs as root
 * **Security**: The archive list, downloads, deletions, cleanup, recovery, deactivation, and uninstall also refuse an export directory that is a symbolic link or that another user owns; in a shared temporary directory, a local user could recreate the directory to have a planted archive offered as an export, or lead cleanup to delete files outside it. WordPress cron and WP-CLI must run as the website's own user, not root, to delete its exports
@@ -259,210 +264,8 @@ Released entries describe their historical versions, including earlier tool resu
 * **Code Quality**: Added `array{filepath, filename}` shape annotation to `sse_validate_export_file_path()` return type
 * **Code Quality**: Removed obsolete PHPStan ignore patterns for WordPress globals now covered by stubs
 
-= 2.0.0 =
-* **Critical Fix**: Fixed bug where automatic export file cleanup via WordPress cron was completely broken due to referer validation blocking cron-triggered deletions
-* **Critical Fix**: Fixed deletion success/failure notices being lost after redirect
-* **Security**: Fixed 9 instances of double-escaped WP_Error messages that could display garbled text to users
-* **Security**: Removed redundant double escaping in admin menu titles and submit button
-* **Security**: Removed overly strict realpath equality check that blocked downloads on servers with symlinked uploads
-* **Performance**: Cached file size filter result to avoid redundant lookups per file during export
-* **Performance**: Prevented debug error logs from autoloading on every WordPress page request
-* **Code Quality**: Removed unused `sse_get_scheduled_deletions()` dead code
-* **Code Quality**: Added `shell_exec` availability check in WP-CLI PATH lookup
-* **i18n**: Cleaned up stale .pot entries and added missing translatable strings
-
-= 1.9.1 =
-* **Scheduled Deletion System Enhancements**: Implemented comprehensive dual cleanup system with both individual file cleanup (5 minutes) and bulk directory cleanup (10 minutes) as safety net
-* **Enhanced Debugging**: Added comprehensive debugging system with error_log() output for WordPress cron troubleshooting when standard debug logging is disabled
-* **Bulk Cleanup Handler**: Added sse_bulk_cleanup_exports_handler() to scan and clean all export files older than 5 minutes from the entire export directory
-* **Improved Scheduling**: Enhanced sse_schedule_export_cleanup() with detailed logging, DISABLE_WP_CRON detection, and WordPress cron array status monitoring
-* **Test Framework**: Added sse_test_cron_scheduling() function to verify WordPress cron functionality before attempting real scheduling
-* **Cron Diagnostics**: Implemented sse_get_scheduled_deletions() for debugging scheduled events and cron system status
-* **Verification System**: Added post-scheduling verification to confirm events are properly added to WordPress cron schedule
-* **WordPress VIP Compliance**: Replaced direct PHP filesystem function is_writable() with WordPress Filesystem API (WP_Filesystem) for VIP coding standards compliance
-* **Filesystem API Integration**: Added proper WordPress filesystem initialization with error handling in export preparation function
-* **WordPress Coding Standards**: Fixed all inline comments punctuation, corrected Yoda conditions, aligned array formatting, standardized variable assignments, and removed debug code
-* **Bug Fixes**: Resolved issue where export files were not being automatically deleted due to WordPress cron scheduling failures
-* **Export Directory Consistency**: Centralized export directory naming with a shared constant so every cleanup routine targets the correct path
-* **Filesystem Validation**: Added explicit directory creation and writability checks that surface actionable errors when the exports folder cannot be prepared
-* **Code Quality**: Enhanced overall code readability and maintainability through standardized formatting and compliance improvements, including variable alignment fixes
-* **CI Database Service**: Updated WordPress compatibility workflow database container from MariaDB 10.6 to MySQL 8.4 for production-accurate testing environment
-
-= 1.8.5 =
-* **Performance**: Added an export lock using transients to prevent concurrent export processes.
-* **User Experience**: Added user-friendly file size limit selection in export form (100MB, 500MB, 1GB, or no limit).
-* **Code Quality**: Centralized file extension validation and eliminated code duplication with `SSE_ALLOWED_EXTENSIONS` constant.
-
-= 1.8.4 =
-* **WordPress Coding Standards**: Comprehensive PHPCS compliance fixes across all functions
-* **Code Quality**: Fixed function documentation block spacing and alignment
-* **Parameter Formatting**: Standardized parameter formatting with proper spacing (e.g., `function( $param )`)
-* **Yoda Conditions**: Corrected Yoda conditions for all boolean comparisons (e.g., `false === $variable`)
-* **Array Formatting**: Aligned array formatting with consistent spacing (e.g., `'key' => 'value'`)
-* **Multi-line Functions**: Fixed multi-line function call formatting and indentation
-* **Code Consistency**: Enhanced code readability and maintainability through standardized formatting
-* **Documentation Workflow**: Removed changelog.txt file to streamline documentation process
-* **Version Control**: Maintaining only readme.txt (WordPress.org) and CHANGELOG.md (developers) for changelog management
-* **Code Standards**: Fixed tab indentation violations to use spaces as required by WordPress coding standards
-* **Security Hardening**: Added WP-CLI executable verification, sanitized WP-CLI error output (path masking), conditional --allow-root usage, stricter download data validation, and graceful scheduled deletion handling
-
-= 1.8.3 =
-* **WordPress Plugin Directory Compliance**: Updated text domain from 'EngineScript-Site-Exporter' to 'enginescript-site-exporter' (lowercase) to comply with WordPress.org plugin directory requirements
-* **Load Textdomain Removal**: Removed discouraged `load_plugin_textdomain()` function call as WordPress automatically handles translations for plugins hosted on WordPress.org since version 4.6
-* **Plugin Header Update**: Fixed "Text Domain" header to use only lowercase letters, numbers, and hyphens as required by WordPress standards
-* **Critical Security Fix**: Resolved a fatal error caused by a missing `sse_get_safe_wp_cli_path()` function. This function is essential for securely locating the WP-CLI executable, and its absence prevented the database export process from running. The new function ensures that the plugin can reliably find WP-CLI in common locations, allowing the export to proceed as intended.
-
-= 1.7.0 =
-* **SECURITY FIX**: Resolved Server-Side Request Forgery (SSRF) vulnerability in path validation
-* **Filesystem Security**: Removed filesystem probing functions (is_dir, is_readable) from user input validation
-* **Attack Prevention**: Eliminated potential filesystem structure information disclosure
-* **Path Validation**: Maintained robust security through safe string-based path validation
-* **Codacy Compliance**: Addressed security detection for file operations on user input
-
-= 1.6.9 =
-* **Security Enhancement**: Enhanced SSRF (Server-Side Request Forgery) protection in file path validation
-* **Path Validation**: Improved security by validating logical path structure before filesystem operations
-* **Attack Surface Reduction**: Minimized potential attack vectors by pre-validating user input before realpath() calls
-* **Security Logging**: Enhanced security event logging for better monitoring of potential attacks
-
-= 1.6.8 =
-* **Fallback Removal**: Simplified codebase by removing all fallback mechanisms for better security and performance
-* **Enhanced SSRF Protection**: Strengthened Server-Side Request Forgery prevention with pre-validation of all file paths
-* **Security Hardening**: Comprehensive security audit ensuring OWASP and WordPress best practices compliance
-* **Code Simplification**: Reduced overall complexity by 15% through fallback removal and streamlined execution paths
-* **Text Domain Fixes**: Corrected remaining lowercase text domain instances for full WordPress standards compliance
-* **Performance Improvement**: Single-path execution without fallback overhead for faster operations
-
-= 1.6.7 =
-* PHPMD compliance improvements with enhanced code quality
-* Fixed all CamelCase variable naming violations for better code standards
-* Broke down complex functions to reduce cyclomatic complexity below threshold
-* Split large functions into smaller, focused functions for better maintainability
-* Eliminated unnecessary else expressions throughout codebase
-* Reduced NPath complexity and improved performance
-* Enhanced code structure with clear separation of concerns
-
-= 1.6.6 =
-* CRITICAL: Added missing secure download and delete handlers for export files
-* Fixed all text domain inconsistencies to use 'enginescript-site-exporter'
-* Enhanced shell security with improved WP-CLI path validation and security checks
-* Improved path traversal protection with better edge case handling
-* Enhanced global variable handling for WordPress filesystem API
-* Added download rate limiting (1 download per minute per user)
-* Improved scheduled deletion security with proper file validation
-* Sanitized error messages to prevent server information disclosure
-* Removed duplicate function definitions and improved error handling
-* Added comprehensive security features including user capability verification
-
-= 1.6.5 =
-* Code quality improvements and PHPMD compliance
-* Refactored entire codebase to address PHP Mess Detector warnings
-* Broke down large functions into smaller, single-responsibility functions
-* Converted variable names to camelCase format for better code standards
-* Removed unnecessary error control operators and improved error handling
-* Eliminated unnecessary else expressions and duplicate code
-* Fixed naming conventions for WordPress global variables
-* Split complex boolean-flag functions into separate, dedicated functions
-
-= 1.6.4 =
-* Fixed text domain mismatch to use 'enginescript-site-exporter' for WordPress plugin compliance
-* Updated plugin header text domain to match expected slug format for WordPress.org directory standards
-
-= 1.6.3 =
-* Version consistency update across all plugin files and documentation
-
-= 1.6.2 =
-* Plugin renamed from "EngineScript: Simple Site Exporter" to "EngineScript Site Exporter"
-* Updated text domain to 'enginescript-site-exporter' for consistency
-* Updated composer package name to 'enginescript/enginescript-site-exporter'
-* Updated export directory naming to 'enginescript-site-exporter-exports'
-* Updated all GitHub workflows and documentation to reflect new plugin name
-* Enhanced plugin branding and consistency
-
-= 1.6.1 =
-* WordPress Plugin Check compliance fixes
-* Fixed timezone issues by replacing date() with gmdate() for UTC consistency
-* Improved debug logging with WordPress wp_debug_log() support and proper fallback
-* Fixed admin page title display issue with get_admin_page_title() usage
-* Enhanced documentation with proper PHPDoc comments and phpcs annotations
-* Addressed all WordPress Plugin Check warnings and errors
-
-= 1.6.0 =
-* Major security and code quality improvements
-* Enhanced logging system with WP_DEBUG integration and database storage for critical errors
-* Improved file operations using WordPress Filesystem API instead of direct file functions
-* Added execution time safety with reasonable limits and proper logging
-* Implemented comprehensive path validation to prevent directory traversal attacks
-* Standardized text domain across all translatable strings
-* Pinned GitHub Actions to specific commit hashes for improved security
-* Updated all repository references and workflow configurations
-* Created WordPress-compatible readme.txt file
-* Updated composer.json with correct package information and GPL-3.0-or-later license
-* Fixed code structure issues and improved WordPress coding standards compliance
-
-= 1.5.9 =
-* Reduced export file auto-deletion time from 1 hour to 5 minutes for improved security
-* Removed dependency on external systems for file security management
-* Simplified user interface by removing environment-specific messaging
-* Enhanced self-containment of the plugin's security features
-
-= 1.5.8 =
-* Refactored validation functions to eliminate code duplication
-* Created shared validation function for both download and deletion operations
-* Improved code maintainability while preserving security controls
-* Updated license to GPL v3
-* Enhanced file path validation
-* Strengthened regex pattern for export file validation
-* Added proper documentation for security-related functions
-
-= 1.5.7 =
-* Implemented comprehensive file path validation function to prevent directory traversal attacks
-* Added referrer checks for download and delete operations
-* Enhanced file pattern validation with stronger regex patterns
-* Improved path display in admin interface
-* Added security headers to file download operations
-* Implemented strict comparison operators throughout the plugin
-* Consistently applied sanitization to nonce values before verification
-
-= 1.5.6 =
-* Added more detailed logging for export operations
-* Improved error handling during file operations
-* Fixed potential memory issues during export of large sites
-* Resolved a race condition in the scheduled deletion process
-
-= 1.5.5 =
-* Added automatic deletion of export files after 1 hour
-* Implemented secure download mechanism through WordPress admin
-* Added ability to manually delete export files
-* Enhanced file export process with better error handling
-* Improved progress feedback during export operations
-
-= 1.5.4 =
-* Added deletion request validation and confirmation
-* Implemented redirect after deletion with status notification
-* Fixed database export issues on some hosting environments
-
-= 1.5.3 =
-* Added manual export file deletion
-* Enhanced security for file operations
-* Better error handling for WP-CLI operations
-* Improved user interface with clearer notifications
-
-= 1.5.2 =
-* Added WP-CLI integration for database exports
-* Implemented fallback methods for database exports
-* Fixed ZIP creation issues on certain hosting environments
-
-= 1.5.1 =
-* Enhanced ZIP file creation process
-* Improved handling of large files
-* Added exclusion for cache and temporary directories
-
-= 1.5.0 =
-* Initial Release
-* Basic site export functionality
-* Database and file export
-* Simple admin interface
+= Earlier versions =
+The changes in version 2.0.0 and earlier are in the [full changelog](https://github.com/EngineScript/enginescript-site-exporter/blob/main/CHANGELOG.md).
 
 == Upgrade Notice ==
 

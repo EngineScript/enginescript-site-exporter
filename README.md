@@ -122,6 +122,10 @@ The plugin schedules deletion for 5 minutes after creation to reduce the time se
 
 Yes, sequentially. Only one export can run at a time within a single-site installation or the current multisite network. Each export uses a separate random private directory. The one-at-a-time rule relies on a database lock and on reading the current state of the database, so it is not supported on installations that send reads to database replicas.
 
+### Can visitors use the site during an export?
+
+Yes. The database dump does not lock the tables. InnoDB tables, the default type, are read from one consistent snapshot. Changes made during the dump to tables of another type, such as MyISAM, can be partly included. The files are archived after the database, so a file that is added or changed during the export can be newer than the database dump.
+
 ### Does this include my themes and plugins?
 
 The export includes eligible themes, plugins, uploads, and other files under the WordPress installation directory, plus the database dump. It skips symbolic links, unreadable entries, special files such as sockets and named pipes, version-control directories (`.git`, `.svn`, `.hg`), selected cache and temporary paths, certain hidden files, and files excluded by the chosen per-file size limit. Files outside that directory, such as a parent-directory `wp-config.php`, are not included. On multisite, the export covers the network database and shared installation, not just one blog.
