@@ -32,6 +32,25 @@ final class ProcessHelperTest extends SseTestCase {
 		$this->assertSame( '/opt/wp-cli/wp', esse_get_configured_wp_cli_path() );
 	}
 
+	public function test_database_export_command_does_not_lock_the_tables(): void {
+		$expected = [
+			'/usr/local/bin/wp',
+			'db',
+			'export',
+			'/private/dump.sql',
+			'--path=' . ABSPATH,
+			'--skip-packages',
+			'--single-transaction',
+			'--quick',
+			'--loose-set-gtid-purged=OFF',
+		];
+		if ( function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ) {
+			$expected[] = '--allow-root';
+		}
+
+		$this->assertSame( $expected, esse_get_database_export_command( '/usr/local/bin/wp', '/private/dump.sql' ) );
+	}
+
 	public function test_executable_path_must_be_absolute_and_present(): void {
 		$this->assertSame( 'wp_cli_invalid_path', esse_validate_wp_cli_executable_path( '' )->get_error_code() );
 		$this->assertSame( 'wp_cli_invalid_path', esse_validate_wp_cli_executable_path( 'bin/wp' )->get_error_code() );

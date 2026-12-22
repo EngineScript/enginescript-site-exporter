@@ -6,6 +6,10 @@ see the current README and Security Policy for supported behavior and guidance.
 
 ## 2.1.4 - Unreleased
 
+### Fixes
+
+- **Site Blocked During the Database Dump**: The database dump no longer locks the tables. Before, every table was locked until the dump was complete, so on a large site visitors could not place an order, post a comment, or log in during that time, and the export could not renew its own lock or check its limits. The dump now reads InnoDB tables, the default type, from one consistent snapshot. Tables of another type, such as MyISAM, are read without a lock, so changes made to them during the dump can be partly included. On a MySQL server that uses GTIDs, the dump also no longer contains the server's GTID list, which an ordinary database user cannot import.
+
 ### Security
 
 - **File Names With a Backslash**: The files archive now leaves out any file or directory whose name contains a backslash, and the success notice counts them. On Linux a backslash is an ordinary character in a file name, but the exporter turned it into a path separator after it had checked that the file was inside the WordPress directory. A file named like `a\..\..\etc\passwd` next to a directory `a` could then put a readable file from outside the WordPress directory into the archive, under a member name with `..` steps. Creating such a file needs write access inside the WordPress directory. Each file is now also opened by the path that passed the check.

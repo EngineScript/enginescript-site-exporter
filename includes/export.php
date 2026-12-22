@@ -979,6 +979,44 @@ function esse_create_index_file( string $export_dir ): void {
 }
 
 /**
+ * Builds the WP-CLI command that dumps the database.
+ *
+ * WP-CLI hands the options it does not know to mysqldump or mariadb-dump:
+ * - --single-transaction reads the InnoDB tables from one snapshot. Without it, the dump locks every
+ *   table, and the site cannot save anything until the dump is complete.
+ * - --quick reads the rows one by one, so that a large table does not have to fit in memory.
+ * - --set-gtid-purged=OFF: on a MySQL server that uses GTIDs, --single-transaction otherwise needs the
+ *   RELOAD privilege, which a WordPress database user rarely has. mariadb-dump does not know the
+ *   option; the "loose-" prefix makes that a warning and not an error.
+ *
+ * @since 2.1.4
+ * @param string $wp_cli_path Validated path of the WP-CLI executable.
+ * @param string $db_filepath Path of the dump to create.
+ * @return non-empty-list<string> Command and arguments.
+ */
+function esse_get_database_export_command( string $wp_cli_path, string $db_filepath ): array {
+	// Packages are code that WP-CLI would load from the home directory; a database dump needs none.
+	$command = [
+		$wp_cli_path,
+		'db',
+		'export',
+		$db_filepath,
+		'--path=' . ABSPATH,
+		'--skip-packages',
+		'--single-transaction',
+		'--quick',
+		'--loose-set-gtid-purged=OFF',
+	];
+
+	// Only append --allow-root if we are actually running as root (hardening).
+	if ( function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ) {
+		$command[] = '--allow-root';
+	}
+
+	return $command;
+}
+
+/**
  * Exports the database and returns file information.
  *
  * @since 1.0.0
@@ -997,19 +1035,12 @@ function esse_export_database( string $export_dir, string $site_identifier, stri
 		return $wp_cli_path;
 	}
 
-	// Only append --allow-root if we are actually running as root (hardening).
 	$identity = esse_get_executable_identity( $wp_cli_path );
 	if ( is_wp_error( $identity ) ) {
 		return $identity;
 	}
 
-	// Packages are code that WP-CLI would load from the home directory; a database dump needs none.
-	$command = [ $wp_cli_path, 'db', 'export', $db_filepath, '--path=' . ABSPATH, '--skip-packages' ];
-	if ( function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ) {
-		$command[] = '--allow-root';
-	}
-
-	$process_result = esse_run_wp_cli_process( $command, $identity, $db_filepath );
+	$process_result = esse_run_wp_cli_process( esse_get_database_export_command( $wp_cli_path, $db_filepath ), $identity, $db_filepath );
 	if ( is_wp_error( $process_result ) ) {
 		esse_cleanup_files( [ $db_filepath ] );
 		return $process_result;
