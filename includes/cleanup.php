@@ -147,17 +147,27 @@ function esse_get_scheduled_hook_names(): array {
 }
 
 /**
- * Gets the export base directory that cleanup has to look at.
+ * Gets the export base directory that the archive list and cleanup have to look at.
  *
- * A base that is a symbolic link is never used: in a shared temporary
- * directory, anyone could have put it there.
+ * A base that is a symbolic link or belongs to another user is never used: in
+ * a shared temporary directory, anyone could have put it there. The refusal is
+ * logged, because exports then stay on disk, for example when WP-Cron runs as
+ * another user than the website.
  *
  * @since 2.1.3
  * @return string Export base directory path, or an empty string when there is none to look at.
  */
 function esse_get_export_cleanup_directory(): string {
 	$directory = esse_get_export_directory_path();
-	if ( is_wp_error( $directory ) || is_link( $directory ) ) {
+	if ( is_wp_error( $directory ) ) {
+		return '';
+	}
+
+	if ( ! esse_is_trusted_export_base( $directory ) ) {
+		if ( is_link( $directory ) || is_dir( $directory ) ) {
+			esse_log( 'Skipped an export base directory that is a symbolic link or belongs to another user.', 'security' );
+		}
+
 		return '';
 	}
 
@@ -173,7 +183,7 @@ function esse_get_export_cleanup_directory(): string {
  */
 function esse_remove_export_base_directory( string $export_dir ): bool {
 	$filesystem = esse_get_filesystem();
-	if ( is_wp_error( $filesystem ) || is_link( $export_dir ) || ! $filesystem->is_dir( $export_dir ) ) {
+	if ( is_wp_error( $filesystem ) || ! esse_is_trusted_export_base( $export_dir ) ) {
 		return false;
 	}
 
@@ -209,7 +219,7 @@ function esse_remove_export_base_directory( string $export_dir ): bool {
  */
 function esse_delete_all_export_directories( string $export_dir ): int {
 	$filesystem = esse_get_filesystem();
-	if ( is_wp_error( $filesystem ) || is_link( $export_dir ) || ! $filesystem->is_dir( $export_dir ) ) {
+	if ( is_wp_error( $filesystem ) || ! esse_is_trusted_export_base( $export_dir ) ) {
 		return 0;
 	}
 
@@ -351,7 +361,7 @@ function esse_cleanup_expired_lease_directory( array $lease ): bool {
 		return true;
 	}
 
-	if ( ! $filesystem->is_dir( $directory ) || is_link( $directory ) || ! esse_is_path_within_directory( $directory, $export_dir ) ) {
+	if ( ! esse_is_trusted_export_base( $export_dir ) || ! $filesystem->is_dir( $directory ) || is_link( $directory ) || ! esse_is_path_within_directory( $directory, $export_dir ) ) {
 		esse_log( 'Skipped unsafe expired export directory.', 'security' );
 		return false;
 	}
@@ -759,7 +769,7 @@ function esse_delete_export_file_handler( mixed $file ): void {
  */
 function esse_safely_delete_file( string $filepath ): bool {
 	$export_dir = esse_get_export_directory_path();
-	if ( is_wp_error( $export_dir ) ) {
+	if ( is_wp_error( $export_dir ) || ! esse_is_trusted_export_base( $export_dir ) ) {
 		return false;
 	}
 

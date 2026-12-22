@@ -88,7 +88,7 @@ EngineScript Site Exporter is built with security as a priority:
 - **Secure Downloads**: All downloads are validated with WordPress nonces
 - **Request Validation**: WordPress nonce validation for all admin actions
 - **Path Traversal Protection**: Comprehensive file path validation
-- **Private Export Storage**: Exports are staged in random private directories with `0700` directories and `0600` files, below a base directory whose name another local user cannot predict
+- **Private Export Storage**: Exports are staged in random private directories with `0700` directories and `0600` files, below a base directory that is used only when it is a real directory owned by the user PHP runs as. On a server with other local users, define `WP_TEMP_DIR` as a private directory: in a shared temporary directory they can see the base directory's name and, while it does not exist, block exports by creating it
 - **Automatic Deletion**: Schedules cleanup after 5 minutes; manual deletion is available if cron is delayed, and deactivating the plugin deletes every export
 - **Security Headers**: Implements proper headers for download operations
 - **Secure File Handling**: Uses WordPress Filesystem API for file operations
@@ -116,7 +116,7 @@ Each export is written inside a random private child directory with private file
 
 ### When are export files deleted?
 
-The plugin schedules deletion for 5 minutes after creation to reduce the time sensitive data remains on the server. Actual deletion depends on WordPress cron running successfully, so it may occur later. Download the archive promptly and delete it manually when finished. If `DISABLE_WP_CRON` is enabled, configure an external cron runner. Deactivating the plugin deletes every export at once, because an inactive plugin can no longer delete them.
+The plugin schedules deletion for 5 minutes after creation to reduce the time sensitive data remains on the server. Actual deletion depends on WordPress cron running successfully, so it may occur later. If a system cron job runs WordPress cron, run it as the same user as the website's PHP: cleanup leaves an export directory that belongs to another user alone, also when it runs as root. Download the archive promptly and delete it manually when finished. If `DISABLE_WP_CRON` is enabled, configure an external cron runner. Deactivating the plugin deletes every export at once, because an inactive plugin can no longer delete them.
 
 ### Can I create multiple exports?
 
