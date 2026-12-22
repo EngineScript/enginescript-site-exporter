@@ -62,6 +62,35 @@ final class ProcessHelperTest extends SseTestCase {
 		$this->assertSame( '/private/export/wp-cli-no-config.yml', $environment['WP_CLI_CONFIG_PATH'] );
 	}
 
+	public function test_command_search_path_falls_back_to_system_directories(): void {
+		$fallback = implode( PATH_SEPARATOR, [ '/usr/bin', '/bin', '/usr/local/bin' ] );
+		$missing  = '/sse-missing-directory/bin';
+
+		$this->assertSame( $fallback, esse_get_trusted_command_search_path( '' ) );
+		$this->assertSame( $fallback, esse_get_trusted_command_search_path( implode( PATH_SEPARATOR, [ '.', 'usr/bin', $missing ] ) ) );
+	}
+
+	public function test_child_search_path_leaves_out_directories_others_can_write_to(): void {
+		// Windows has no POSIX ownership, so no directory passes there.
+		if ( '/' !== DIRECTORY_SEPARATOR ) {
+			$this->assertSame( esse_get_trusted_command_search_path( '' ), esse_get_wp_cli_process_environment( '/private/export' )['PATH'] );
+			return;
+		}
+
+		// The shared temporary directory above it is open to every user. The link leads to a trusted directory.
+		$writable = $this->make_temporary_directory();
+		$link     = $writable . '/link';
+		symlink( '/usr/bin', $link );
+
+		$previous = getenv( 'PATH' );
+		putenv( 'PATH=' . implode( ':', [ $writable, '', 'bin', $link, '/usr/sbin', '/usr/bin' ] ) );
+		$environment = esse_get_wp_cli_process_environment( '/private/export' );
+		putenv( false === $previous ? 'PATH' : 'PATH=' . $previous );
+
+		$expected = array_unique( [ realpath( '/usr/bin' ), realpath( '/usr/sbin' ) ] );
+		$this->assertSame( implode( ':', $expected ), $environment['PATH'] );
+	}
+
 	public function test_output_reaching_the_log_has_paths_removed_and_at_most_five_lines(): void {
 		$output = "Error: could not open /var/www/html/wp-config.php\n  second   line\nC:\\sites\\x.sql failed\n4\n5\n6";
 

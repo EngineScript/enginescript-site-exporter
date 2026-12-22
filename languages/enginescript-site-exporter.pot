@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-22T05:19:28+00:00\n"
+"POT-Creation-Date: 2026-12-22T05:36:14+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: enginescript-site-exporter\n"
@@ -629,20 +629,20 @@ msgid "Could not verify the WP-CLI executable identity."
 msgstr ""
 
 #: includes/process.php:203
-#: includes/process.php:516
+#: includes/process.php:551
 msgid "Secure process execution is disabled on this server."
 msgstr ""
 
 #: includes/process.php:329
-#: includes/process.php:405
+#: includes/process.php:440
 msgid "The WP-CLI database export could not be stopped safely."
 msgstr ""
 
-#: includes/process.php:388
+#: includes/process.php:423
 msgid "Could not start the WP-CLI database export."
 msgstr ""
 
-#: includes/process.php:521
+#: includes/process.php:556
 msgid "WP-CLI changed after validation, so the export was stopped."
 msgstr ""
 

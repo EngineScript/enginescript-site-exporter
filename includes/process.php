@@ -330,14 +330,48 @@ function esse_terminate_wp_cli_process( $process, int $process_group_id, array $
 }
 
 /**
+ * Keeps the directories of a command search path that only trusted users can change.
+ *
+ * WP-CLI finds PHP and the database client by name, so a search directory that
+ * another local user can write to would let that user's program run as the web
+ * server's user. Each directory is resolved first, and it and all its parents
+ * must pass the checks that the WP-CLI executable's own directories pass. The
+ * order is kept. Standard system directories are used when none is left.
+ *
+ * @since 2.1.4
+ * @param string $search_path Value of the PATH variable, or empty string.
+ * @return string Search path for the child process, never empty.
+ */
+function esse_get_trusted_command_search_path( string $search_path ): string {
+	$trusted_directories = [];
+	foreach ( explode( PATH_SEPARATOR, $search_path ) as $directory ) {
+		// An empty or relative entry means the working directory.
+		if ( ! esse_is_absolute_path( $directory ) ) {
+			continue;
+		}
+
+		$resolved_directory = realpath( $directory );
+		if ( false !== $resolved_directory && is_dir( $resolved_directory ) && esse_wp_cli_has_safe_parent_directories( trailingslashit( $resolved_directory ) . 'command' ) ) {
+			$trusted_directories[] = $resolved_directory;
+		}
+	}
+
+	if ( [] === $trusted_directories ) {
+		$trusted_directories = [ '/usr/bin', '/bin', '/usr/local/bin' ];
+	}
+
+	return implode( PATH_SEPARATOR, array_unique( $trusted_directories ) );
+}
+
+/**
  * Builds the environment for the WP-CLI child process.
  *
- * The child receives this process's own environment, which is what it
- * inherited before, read variable by variable from the process and never from
- * the request: under PHP-FPM a plain getenv() also returns the request's
- * headers. WP-CLI's global configuration file is pointed at a name inside the
- * private export directory that is never created, so no configuration from the
- * home directory is read.
+ * The child receives this process's own environment, read variable by variable
+ * from the process and never from the request: under PHP-FPM a plain getenv()
+ * also returns the request's headers. PATH keeps only the directories that
+ * other local users cannot write to. WP-CLI's global configuration file is
+ * pointed at a name inside the private export directory that is never created,
+ * so no configuration from the home directory is read.
  *
  * @since 2.1.1
  * @param string $private_directory Private export directory of this export.
@@ -352,6 +386,7 @@ function esse_get_wp_cli_process_environment( string $private_directory ): array
 		}
 	}
 
+	$environment['PATH']               = esse_get_trusted_command_search_path( $environment['PATH'] ?? '' );
 	$environment['WP_CLI_CONFIG_PATH'] = trailingslashit( $private_directory ) . 'wp-cli-no-config.yml';
 
 	return $environment;
