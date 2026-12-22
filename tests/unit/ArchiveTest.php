@@ -309,6 +309,64 @@ final class ArchiveTest extends SseTestCase {
 	}
 
 	/**
+	 * A directory full of links, cache files, or large files must not keep an export running.
+	 *
+	 * @return void
+	 */
+	public function test_entries_that_are_left_out_do_not_postpone_the_time_limit(): void {
+		$large = $this->make_temporary_directory();
+		$links = $this->make_temporary_directory();
+		for ( $index = 0; $index < 150; $index++ ) {
+			file_put_contents( "$large/$index", 'xx' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+			if ( '/' === DIRECTORY_SEPARATOR ) {
+				symlink( "$large/$index", "$links/$index" );
+			}
+		}
+
+		// The per-file limit of one byte leaves out every file, and the walk rejects every link.
+		$this->assert_walk_stops_at_the_hundredth_entry( $large, 'large' );
+		if ( '/' === DIRECTORY_SEPARATOR ) {
+			$this->assert_walk_stops_at_the_hundredth_entry( $links, 'links' );
+		}
+	}
+
+	/**
+	 * Walk a directory of which no entry is kept, before and after the time limit.
+	 *
+	 * @param string $source Directory with 150 entries.
+	 * @param string $reason Counter of the entries that are left out.
+	 * @return void
+	 */
+	private function assert_walk_stops_at_the_hundredth_entry( string $source, string $reason ): void {
+		$archive_path = $this->export_dir . '/files.tar.gz';
+		$handle       = gzopen( $archive_path, 'wb1' );
+		$source       = wp_normalize_path( (string) realpath( $source ) );
+		$limit        = ESSE_DEFAULT_MAX_EXPORT_SECONDS;
+		add_filter(
+			'sse_max_export_seconds',
+			static function () use ( &$limit ): int {
+				return $limit;
+			}
+		);
+
+		esse_initialize_export_resource_budget( 1 );
+		$this->assertTrue( esse_write_export_source_to_tar( $handle, $source, $archive_path ) );
+		$this->assertSame( 150, esse_get_skipped_export_entry_counts()[ $reason ] );
+
+		esse_initialize_export_resource_budget( 1 );
+		$budget = esse_get_export_resource_budget();
+		// Start of the system clock, with a limit of one second: this holds soon after a boot too.
+		$budget['started_at'] = 0.0;
+		esse_set_export_resource_budget( $budget );
+		$limit  = 1;
+		$result = esse_write_export_source_to_tar( $handle, $source, $archive_path );
+		gzclose( $handle );
+
+		$this->assertSame( 'export_time_limit', $result->get_error_code() );
+		$this->assertSame( 99, esse_get_skipped_export_entry_counts()[ $reason ] );
+	}
+
+	/**
 	 * A name with a backslash is left out and counted, and the walk does not enter it.
 	 *
 	 * On POSIX the backslash is part of the name, but wp_normalize_path() makes it a separator,

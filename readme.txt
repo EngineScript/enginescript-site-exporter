@@ -59,7 +59,7 @@ An export contains the whole site: every eligible file under the WordPress direc
 
 = How large of a site can I export? =
 
-Default limits are 250,000 source entries, 50 GiB of source data, 100 GiB of generated files, 30 minutes of processing time, and a 1 GiB free-disk reserve. Server administrators can tune the export filters; hosting limits may stop work earlier. The per-file size selector does not disable these overall limits.
+Default limits are 250,000 source entries, 50 GiB of source data, 100 GiB of generated files, 30 minutes of processing time, and a 1 GiB free-disk reserve. Entries that the files archive leaves out do not count as source entries, but the time and free-disk limits also apply while it passes over them. Server administrators can tune the export filters; hosting limits may stop work earlier. The per-file size selector does not disable these overall limits.
 
 = Where are the export files stored? =
 
@@ -131,6 +131,7 @@ Released entries describe their historical versions, including earlier tool resu
 * **Security**: WP-CLI gets only the `PATH` directories that other local users cannot write to, so another user of the server cannot plant a `php` or database client program that then runs as the web server's user; PHP and the database client must be in a directory that passes this check
 * **Security**: WP-CLI and every directory above it must be owned by root or by the user PHP runs as; a read-only file of another user no longer passes, because its owner can make it writable again and change it. The directories that hold a symbolic link to WP-CLI are checked too
 * **Security**: When the server kills the PHP process during the database dump, WP-CLI and the database client stop at once; before, they continued without the time, size, and free-space limits until the dump was complete
+* **Security**: The time limit, lock, and free disk space are also checked while the files archive passes over entries that it leaves out, so a very large number of links or cache files can no longer keep an export running past its time limit
 * **Documentation**: The README no longer says that another local user cannot predict the export directory's name, and recommends a private `WP_TEMP_DIR` on a server with other local users
 * **Architecture**: The WP-CLI identity check no longer tests for device and inode fields that a successful `stat()` always returns; a failed `stat()` is still refused, and behavior is unchanged
 

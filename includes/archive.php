@@ -811,7 +811,7 @@ function esse_delete_directory_contents( string $directory, WP_Filesystem_Direct
 }
 
 /**
- * Walks the WordPress directory and writes each kept entry into the archive.
+ * Writes the WordPress directory and the end of the archive.
  *
  * @since 2.1.1
  * @param resource $archive_handle Open gzip output handle.
@@ -824,7 +824,36 @@ function esse_write_wordpress_files_to_tar( $archive_handle, string $archive_pat
 		esse_log( 'Could not resolve real path for ABSPATH. Using ABSPATH directly.', 'warning' );
 		$source_path = ABSPATH;
 	}
-	$source_path = untrailingslashit( wp_normalize_path( $source_path ) );
+
+	$walk_result = esse_write_export_source_to_tar( $archive_handle, untrailingslashit( wp_normalize_path( $source_path ) ), $archive_path );
+	if ( is_wp_error( $walk_result ) ) {
+		return $walk_result;
+	}
+
+	if ( ! esse_write_tar_bytes( $archive_handle, esse_tar_get_end_of_archive() ) ) {
+		return new WP_Error( 'files_archive_verify_failed', __( 'The WordPress files archive was not created.', 'enginescript-site-exporter' ) );
+	}
+
+	return esse_record_generated_export_file( $archive_path );
+}
+
+/**
+ * Walks the export source and writes each kept entry into the archive.
+ *
+ * Entries that are left out do not count against the entry limit: whoever can
+ * fill a cache directory could otherwise block every export. They take time
+ * all the same, so the time, lease, and free-space limits are also checked at
+ * every hundredth entry that the walk meets, kept or not.
+ *
+ * @since 2.1.4
+ * @param resource $archive_handle Open gzip output handle.
+ * @param string   $source_path    Normalized export source directory, without a trailing slash.
+ * @param string   $archive_path   Generated tar.gz path.
+ * @return true|WP_Error True on success, WP_Error on failure.
+ */
+function esse_write_export_source_to_tar( $archive_handle, string $source_path, string $archive_path ): true|WP_Error {
+	$visited     = 0;
+	$limit_check = true;
 
 	try {
 		// The filter decides both whether an entry is archived and whether a directory
@@ -832,11 +861,24 @@ function esse_write_wordpress_files_to_tar( $archive_handle, string $archive_pat
 		// cannot be opened after all is passed over instead of ending the walk.
 		$filter = new RecursiveCallbackFilterIterator(
 			new RecursiveDirectoryIterator( $source_path, FilesystemIterator::SKIP_DOTS | FilesystemIterator::UNIX_PATHS ),
-			static fn( mixed $file_info ): bool => $file_info instanceof SplFileInfo && esse_should_walk_export_source_entry( $file_info, $source_path )
+			static function ( mixed $file_info ) use ( $source_path, $archive_path, &$visited, &$limit_check ): bool {
+				++$visited;
+				if ( 0 === $visited % 100 ) {
+					$limit_check = esse_check_export_resource_budget( dirname( $archive_path ) );
+				}
+
+				// The iterator drops exceptions, so the entry is let through for the loop to stop at.
+				return is_wp_error( $limit_check )
+					|| ( $file_info instanceof SplFileInfo && esse_should_walk_export_source_entry( $file_info, $source_path ) );
+			}
 		);
 		$files  = new RecursiveIteratorIterator( $filter, RecursiveIteratorIterator::SELF_FIRST, RecursiveIteratorIterator::CATCH_GET_CHILD );
 
 		foreach ( $files as $file_info ) {
+			if ( is_wp_error( $limit_check ) ) {
+				return $limit_check;
+			}
+
 			if ( ! $file_info instanceof SplFileInfo ) {
 				continue;
 			}
@@ -857,11 +899,7 @@ function esse_write_wordpress_files_to_tar( $archive_handle, string $archive_pat
 		);
 	}
 
-	if ( ! esse_write_tar_bytes( $archive_handle, esse_tar_get_end_of_archive() ) ) {
-		return new WP_Error( 'files_archive_verify_failed', __( 'The WordPress files archive was not created.', 'enginescript-site-exporter' ) );
-	}
-
-	return esse_record_generated_export_file( $archive_path );
+	return true;
 }
 
 /**
