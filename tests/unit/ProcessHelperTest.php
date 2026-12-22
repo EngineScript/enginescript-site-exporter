@@ -3,8 +3,7 @@
  * Tests for the portable parts of the WP-CLI runner: finding and validating the executable path,
  * the child environment, and the output that reaches the log.
  *
- * Launching WP-CLI needs Linux (setsid and POSIX ownership checks), so that part is checked on the
- * server, not here.
+ * ProcessRunTest covers starting, supervising, and stopping the process.
  *
  * @package EngineScript_Site_Exporter
  */
