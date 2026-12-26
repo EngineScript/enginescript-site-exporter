@@ -31,12 +31,29 @@ function esse_cleanup_files( array $files ): void {
 }
 
 /**
+ * Drops this process's copy of the scheduled events, so that the next change starts from the stored ones.
+ *
+ * WordPress keeps all events in one option, which a process reads once, when it starts. An export
+ * can run for many minutes. Without a fresh read, its own events would be written together with
+ * the old copy, and events that other requests added meanwhile, such as a post to publish, would
+ * be lost.
+ *
+ * @since 2.1.4
+ */
+function esse_refresh_scheduled_events(): void {
+	wp_cache_delete( 'alloptions', 'options' );
+	wp_cache_delete( 'cron', 'options' );
+}
+
+/**
  * Schedules cleanup of export files.
  *
  * @since 1.0.0
  * @param string $zip_filepath The ZIP file path to schedule for deletion.
  */
 function esse_schedule_export_cleanup( string $zip_filepath ): void {
+	esse_refresh_scheduled_events();
+
 	// Check if already scheduled.
 	if ( false !== wp_next_scheduled( 'sse_delete_export_file', [ $zip_filepath ] ) ) {
 		return;
@@ -149,10 +166,10 @@ function esse_get_scheduled_hook_names(): array {
 /**
  * Gets the export base directory that the archive list and cleanup have to look at.
  *
- * A base that is a symbolic link or belongs to another user is never used: in
- * a shared temporary directory, anyone could have put it there. The refusal is
- * logged, because exports then stay on disk, for example when WP-Cron runs as
- * another user than the website.
+ * A base that is a symbolic link, belongs to another user, or can be written to
+ * by others is never used: in a shared temporary directory, anyone could have
+ * put it or its content there. The refusal is logged, because exports then stay
+ * on disk, for example when WP-Cron runs as another user than the website.
  *
  * @since 2.1.3
  * @return string Export base directory path, or an empty string when there is none to look at.
@@ -165,7 +182,7 @@ function esse_get_export_cleanup_directory(): string {
 
 	if ( ! esse_is_trusted_export_base( $directory ) ) {
 		if ( is_link( $directory ) || is_dir( $directory ) ) {
-			esse_log( 'Skipped an export base directory that is a symbolic link or belongs to another user.', 'security' );
+			esse_log( 'Skipped an export base directory that is a symbolic link, belongs to another user, or can be written to by others.', 'security' );
 		}
 
 		return '';
@@ -299,6 +316,7 @@ function esse_uninstall_plugin(): void {
 	// Deactivation keeps this record: a command line process needs it to find the directory removed above.
 	if ( is_multisite() ) {
 		delete_network_option( get_current_network_id(), esse_get_export_temp_directory_option_name() );
+		delete_network_option( get_current_network_id(), 'sse_error_logs' );
 	} else {
 		delete_option( esse_get_export_temp_directory_option_name() );
 	}

@@ -73,7 +73,7 @@ final class ProcessHelperTest extends SseTestCase {
 		$this->assertTrue( esse_wp_cli_has_safe_owner( $file ), 'Read-only and owned by the user PHP runs as.' );
 
 		// Only root can give a file to another user.
-		if ( ! function_exists( 'posix_geteuid' ) || 0 !== posix_geteuid() ) {
+		if ( 'Windows' === PHP_OS_FAMILY || 0 !== posix_geteuid() ) {
 			chmod( $file, 0644 ); // Windows cannot delete a read-only file.
 			return;
 		}
@@ -133,12 +133,33 @@ final class ProcessHelperTest extends SseTestCase {
 		$this->assertSame( '/private/export/wp-cli-no-config.yml', $environment['WP_CLI_CONFIG_PATH'] );
 	}
 
-	public function test_command_search_path_falls_back_to_system_directories(): void {
-		$fallback = implode( PATH_SEPARATOR, [ '/usr/bin', '/bin', '/usr/local/bin' ] );
+	public function test_command_search_path_falls_back_to_system_directories_that_pass_the_checks(): void {
+		// Windows has none of these directories. An empty path means that nothing is started.
+		$expected = [];
+		foreach ( '/' === DIRECTORY_SEPARATOR ? [ '/usr/bin', '/bin', '/usr/local/bin' ] : [] as $directory ) {
+			$resolved = (string) realpath( $directory );
+			if ( '' !== $resolved && esse_wp_cli_has_safe_parent_directories( $resolved . '/command' ) ) {
+				$expected[] = $resolved;
+			}
+		}
+		$fallback = implode( PATH_SEPARATOR, array_unique( $expected ) );
 		$missing  = '/sse-missing-directory/bin';
 
+		$this->assertSame( '/' === DIRECTORY_SEPARATOR, in_array( realpath( '/usr/bin' ), $expected, true ) );
 		$this->assertSame( $fallback, esse_get_trusted_command_search_path( '' ) );
 		$this->assertSame( $fallback, esse_get_trusted_command_search_path( implode( PATH_SEPARATOR, [ '.', 'usr/bin', $missing ] ) ) );
+	}
+
+	public function test_a_system_directory_others_can_write_to_is_not_a_fallback(): void {
+		// The mode is set in the stand-in for the filesystem; the directory itself is not changed.
+		WP_Filesystem_Direct::$modes = [
+			'/usr/local/bin' => 0775,
+			'/usr/bin'       => 0755,
+		];
+		$this->assertStringNotContainsString( '/usr/local/bin', esse_get_trusted_command_search_path( '' ) );
+
+		WP_Filesystem_Direct::$modes['/usr'] = 0777;
+		$this->assertStringNotContainsString( '/usr', esse_get_trusted_command_search_path( '' ) );
 	}
 
 	public function test_child_search_path_leaves_out_directories_others_can_write_to(): void {

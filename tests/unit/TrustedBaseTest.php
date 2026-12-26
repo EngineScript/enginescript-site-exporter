@@ -68,7 +68,7 @@ final class TrustedBaseTest extends SseTestCase {
 	 * @return bool
 	 */
 	private function is_root(): bool {
-		return function_exists( 'posix_geteuid' ) && 0 === posix_geteuid();
+		return 'Windows' !== PHP_OS_FAMILY && 0 === posix_geteuid();
 	}
 
 	/**
@@ -104,6 +104,41 @@ final class TrustedBaseTest extends SseTestCase {
 			$this->assertSame( '', esse_get_export_cleanup_directory() );
 			$this->assertStringContainsString( 'Skipped an export base directory', $GLOBALS['sse_test']['options']['sse_error_logs'][0]['message'] );
 		}
+	}
+
+	public function test_a_base_that_others_can_write_to_is_not_trusted(): void {
+		$name = basename( $this->directory );
+		chmod( $this->base, 0755 );
+		WP_Filesystem_Direct::$modes[ $this->base ] = 0755;
+		$this->assertTrue( esse_is_trusted_export_base( $this->base ), 'Exports in a base that others can only read are still deleted.' );
+
+		chmod( $this->base, 0770 );
+		WP_Filesystem_Direct::$modes[ $this->base ] = 0770;
+
+		$this->assertFalse( esse_is_trusted_export_base( $this->base ) );
+		$this->assertSame( 'export_dir_unsafe', esse_validate_export_file_path( self::ARCHIVE, $name )->get_error_code() );
+		$this->assertSame( array(), esse_get_listable_export_archives() );
+
+		// The next export makes the base private again.
+		$this->assertTrue( esse_prepare_export_base_directory( $this->base ) );
+		$this->assertTrue( esse_is_trusted_export_base( $this->base ) );
+	}
+
+	public function test_an_archive_of_another_user_in_an_own_base_is_not_offered(): void {
+		if ( ! $this->is_root() ) {
+			// Only root can give a file away.
+			$this->assertCount( 1, esse_get_listable_export_archives() );
+
+			return;
+		}
+
+		foreach ( array( $this->archive(), $this->directory ) as $planted ) {
+			chown( $planted, self::OTHER_USER );
+			$this->assertSame( array(), esse_get_listable_export_archives() );
+			$this->assertSame( 'export_dir_unsafe', esse_validate_export_file_path( self::ARCHIVE, basename( $this->directory ) )->get_error_code() );
+			chown( $planted, 0 );
+		}
+		$this->assertCount( 1, esse_get_listable_export_archives() );
 	}
 
 	public function test_a_missing_base_is_skipped_without_a_record(): void {

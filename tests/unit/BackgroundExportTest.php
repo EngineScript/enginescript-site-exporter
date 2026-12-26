@@ -124,7 +124,13 @@ final class BackgroundExportTest extends SseTestCase {
 	public function test_an_export_counts_as_running_while_its_process_holds_the_lock(): void {
 		$lease = $this->prepare_export( 900 );
 		$lock  = esse_lock_export_worker_file( $this->directory );
-		esse_update_export_job( self::OWNER, array( 'step' => 'database' ) );
+		esse_update_export_job(
+			self::OWNER,
+			array(
+				'state' => 'running',
+				'step'  => 'database',
+			)
+		);
 
 		$this->assertFalse( esse_is_export_interrupted( $lease ) );
 		$this->assertSame( 'database', esse_get_running_export()['step'] );
@@ -137,6 +143,7 @@ final class BackgroundExportTest extends SseTestCase {
 	public function test_an_interrupted_export_is_cleaned_up_and_reported(): void {
 		$this->prepare_export();
 		fclose( esse_lock_export_worker_file( $this->directory ) );
+		esse_update_export_job( self::OWNER, array( 'state' => 'running' ) );
 		file_put_contents( $this->directory . '/worker.log', "Notice\nPHP Fatal error: Allowed memory size exhausted in /var/www/x.php\n" );
 
 		$this->assertNull( esse_get_running_export() );
@@ -157,6 +164,16 @@ final class BackgroundExportTest extends SseTestCase {
 		$GLOBALS['wpdb']->exec( 'DELETE FROM wp_options' );
 		$this->prepare_export( 2 * ESSE_EXPORT_START_TIMEOUT_SECONDS + 1 );
 		$this->assertNull( esse_get_running_export() );
+	}
+
+	public function test_a_lock_file_that_is_not_locked_yet_does_not_cancel_the_start(): void {
+		// The process has just created the file, and the page asks for the state before it is locked.
+		$this->prepare_export();
+		file_put_contents( $this->directory . '/worker.lock', '' );
+
+		$this->assertNotNull( esse_get_running_export() );
+		$this->assertNotNull( esse_get_stored_export_lease() );
+		$this->assertDirectoryExists( $this->directory );
 	}
 
 	public function test_the_result_is_shown_to_the_user_who_started_the_export(): void {
@@ -259,6 +276,40 @@ final class BackgroundExportTest extends SseTestCase {
 		}
 
 		$this->assertSame( 'The background export could not be started. WP-CLI reported: Error: broken in [path]', $result->get_error_message() );
+	}
+
+	public function test_a_process_that_hangs_at_its_start_is_stopped(): void {
+		if ( '/' !== DIRECTORY_SEPARATOR ) {
+			// Windows has no process groups, and no process is started there.
+			$this->assertInstanceOf( WP_Error::class, esse_get_export_worker_launcher() );
+			return;
+		}
+
+		$work   = $this->make_temporary_directory();
+		$report = $work . '/report.json';
+		$pipes  = array();
+
+		// The command is this PHP and a script of the suite; nothing in it comes from outside the test.
+		// nosemgrep: php.lang.security.exec-use.exec-use, php_exec_rule-exec-use
+		$process = proc_open( array( PHP_BINARY, dirname( __DIR__ ) . '/hanging-start.php', $work, $report ), array( 2 => array( 'pipe', 'w' ) ), $pipes );
+		$this->assertIsResource( $process );
+		$errors = (string) stream_get_contents( $pipes[2] );
+		fclose( $pipes[2] );
+		$this->assertSame( 0, proc_close( $process ), $errors );
+
+		$result = json_decode( (string) file_get_contents( $report ), true );
+		$this->assertSame( 'export_worker_failed', $result['error'] );
+		$this->assertTrue( $result['running_after_timeout'], 'The stand-in and its child were still running.' );
+		$this->assertFalse( $result['running_after_stop'] );
+	}
+
+	public function test_a_process_that_has_ended_is_not_signaled(): void {
+		$process_group_id = 0;
+		$this->prepare_export();
+		esse_start_export_worker( array( '/bin/sh', '-c', 'exit 1' ), self::OWNER, $this->directory, $process_group_id );
+
+		$this->assertSame( 0, $process_group_id );
+		esse_stop_export_worker( $process_group_id );
 	}
 
 	public function test_the_process_runs_in_its_own_session_without_open_files_of_the_request(): void {

@@ -113,6 +113,23 @@ final class CleanupTest extends SseTestCase {
 		$this->assertFalse( wp_next_scheduled( 'sse_delete_export_file', array( '/tmp/a.zip' ) ) );
 	}
 
+	public function test_events_that_others_scheduled_during_an_export_are_kept(): void {
+		// The export's process read the events when it started; then a request added one.
+		$GLOBALS['sse_test']['cron_copy'] = array();
+		$GLOBALS['sse_test']['single_events']['publish_future_post|' . serialize( array( 5 ) ) ] = array( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Event key, as WordPress builds it.
+			'time' => 900,
+			'hook' => 'publish_future_post',
+			'args' => array( 5 ),
+		);
+
+		esse_schedule_export_cleanup( '/tmp/a.zip' );
+		esse_schedule_bulk_cleanup();
+
+		$this->assertSame( 900, wp_next_scheduled( 'publish_future_post', array( 5 ) ) );
+		$this->assertNotFalse( wp_next_scheduled( 'sse_delete_export_file', array( '/tmp/a.zip' ) ) );
+		$this->assertNotFalse( wp_next_scheduled( 'sse_bulk_cleanup_exports' ) );
+	}
+
 	public function test_scheduling_failures_are_logged(): void {
 		$GLOBALS['sse_test']['schedule_error'] = true;
 
@@ -202,6 +219,16 @@ final class CleanupTest extends SseTestCase {
 		$GLOBALS['sse_test']['main_site'] = true;
 		esse_register_uninstall_callback();
 		$this->assertNotSame( array(), $GLOBALS['sse_test']['uninstall'] );
+	}
+
+	public function test_uninstall_removes_the_records_of_a_network(): void {
+		$GLOBALS['sse_test']['multisite'] = true;
+		esse_record_activity( 'Export created: a.zip' );
+		$this->assertArrayHasKey( 'network:sse_error_logs', $GLOBALS['sse_test']['options'] );
+
+		esse_uninstall_plugin();
+
+		$this->assertArrayNotHasKey( 'network:sse_error_logs', $GLOBALS['sse_test']['options'] );
 	}
 
 	public function test_uninstall_removes_logs_exports_and_the_base_directory(): void {

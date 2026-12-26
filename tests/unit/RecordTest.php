@@ -264,4 +264,25 @@ final class RecordTest extends SseTestCase {
 		$this->assertSame( array( 'recent' ), array_column( get_option( 'sse_error_logs' ), 'message' ) );
 		$this->assertSame( 0, esse_prune_expired_stored_logs(), 'A second run finds nothing to remove.' );
 	}
+
+	/**
+	 * A network has one list, whichever of its sites received the request.
+	 *
+	 * @return void
+	 */
+	public function test_records_of_a_network_are_kept_in_one_list(): void {
+		$GLOBALS['sse_test']['multisite'] = true;
+		update_option( 'sse_error_logs', array( $this->record( array( 'time' => time() ) ) ) );
+
+		esse_record_activity( 'Export downloaded: a.zip' );
+		$records = get_network_option( 1, 'sse_error_logs' );
+
+		$this->assertSame( array( 'Export downloaded: a.zip' ), array_column( $records, 'message' ) );
+		$this->assertContains( 'site-options:1:sse_error_logs', $GLOBALS['sse_test']['cache_deletes'], 'The web server and WP-CLI need not share a cache.' );
+		$this->assertStringContainsString( 'Export downloaded: a.zip', $this->capture( 'esse_render_activity_records' ) );
+
+		$this->assertSame( 0, esse_prune_expired_stored_logs() );
+		$this->assertFalse( get_option( 'sse_error_logs' ), 'The list that an earlier version kept for the site is removed.' );
+		$this->assertCount( 1, get_network_option( 1, 'sse_error_logs' ) );
+	}
 }

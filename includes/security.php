@@ -301,7 +301,8 @@ function esse_validate_export_file_path( string $filename, string $export_dir_na
 		return $filesystem;
 	}
 
-	$file_path = trailingslashit( trailingslashit( $export_dir ) . $export_dir_name ) . $filename;
+	$private_dir = trailingslashit( $export_dir ) . $export_dir_name;
+	$file_path   = trailingslashit( $private_dir ) . $filename;
 
 	// Both names matched their anchored patterns, so this path names one file in one private
 	// directory. When that file is gone, the export has expired; that is not a suspicious request.
@@ -310,8 +311,9 @@ function esse_validate_export_file_path( string $filename, string $export_dir_na
 		return new WP_Error( 'export_expired', __( 'This export has expired or was deleted. Create a new export.', 'enginescript-site-exporter' ) );
 	}
 
-	// A base that is a link or belongs to another user could hold a planted archive.
-	if ( ! esse_is_trusted_export_base( $export_dir ) ) {
+	// A base that is a link or belongs to another user could hold a planted archive. The directory and
+	// the archive are checked too: a base that was open to others is made private by the next export.
+	if ( ! esse_is_trusted_export_base( $export_dir ) || ! esse_is_owned_by_current_process( $private_dir ) || ! esse_is_owned_by_current_process( $file_path ) ) {
 		return new WP_Error( 'export_dir_unsafe', __( 'The export directory exists but is not a safe private directory.', 'enginescript-site-exporter' ) );
 	}
 

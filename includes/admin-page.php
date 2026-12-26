@@ -434,7 +434,7 @@ function esse_get_activity_record_type_label( string $level ): string {
  * @since 2.1.1
  */
 function esse_render_activity_records(): void {
-	$records     = array_reverse( esse_get_retained_stored_logs( get_option( 'sse_error_logs', [] ), time() - ( 7 * DAY_IN_SECONDS ) ) );
+	$records     = array_reverse( esse_get_retained_stored_logs( esse_read_current_network_option( 'sse_error_logs' ), time() - ( 7 * DAY_IN_SECONDS ) ) );
 	$date_format = esse_normalize_string_value( get_option( 'date_format' ), 'Y-m-d' ) . ' ' . esse_normalize_string_value( get_option( 'time_format' ), 'H:i' );
 	?>
 	<h2><?php esc_html_e( 'Recent activity', 'enginescript-site-exporter' ); ?></h2>

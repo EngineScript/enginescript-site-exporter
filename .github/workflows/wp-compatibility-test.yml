@@ -2096,6 +2096,26 @@ jobs:
                   }
               }
 
+              public function test_events_scheduled_by_others_during_an_export_are_kept() {
+                  global $wpdb;
+                  $path = '/tmp/sse-test-' . wp_generate_uuid4() . '/fixture.zip';
+                  // This process holds the events in memory; another one adds a post to publish.
+                  $events = get_option('cron');
+                  $time = time() + 900;
+                  $events[$time]['publish_future_post'][md5(serialize([5]))] = ['schedule' => false, 'args' => [5]];
+                  $wpdb->update($wpdb->options, ['option_value' => serialize($events)], ['option_name' => 'cron']);
+                  $this->assertFalse(wp_next_scheduled('publish_future_post', [5]), 'The copy in memory is the old one.');
+                  try {
+                      esse_schedule_export_cleanup($path);
+                      wp_cache_flush();
+                      $this->assertSame($time, wp_next_scheduled('publish_future_post', [5]));
+                      $this->assertIsInt(wp_next_scheduled('sse_delete_export_file', [$path]));
+                  } finally {
+                      wp_clear_scheduled_hook('publish_future_post', [5]);
+                      wp_clear_scheduled_hook('sse_delete_export_file', [$path]);
+                  }
+              }
+
               public function test_cleanup_unschedule_removes_only_the_named_archive() {
                   $deleted = '/tmp/sse-test-' . wp_generate_uuid4() . '/deleted.zip';
                   $kept    = '/tmp/sse-test-' . wp_generate_uuid4() . '/kept.zip';
