@@ -67,17 +67,39 @@ function esse_normalize_filesystem_scalar( mixed $value ): int|string|false {
 }
 
 /**
+ * Reads a network option from the database. On a single site this is the site's own option.
+ *
+ * The web server and WP-CLI are separate processes, and an object cache need not be shared
+ * between them, so the cached copy is dropped first.
+ *
+ * @since 2.1.4
+ * @param string $name Option name.
+ * @return mixed Untrusted stored value, or null when the option does not exist.
+ */
+function esse_read_current_network_option( string $name ): mixed {
+	$network_id = get_current_network_id();
+	if ( is_multisite() ) {
+		wp_cache_delete( $network_id . ':' . $name, 'site-options' );
+	} else {
+		wp_cache_delete( $name, 'options' );
+	}
+
+	return get_network_option( $network_id, $name, null );
+}
+
+/**
  * Stores important log messages in the database for review.
  *
  * A record holds the time, the level, the message, and the acting user. No
- * client address is stored.
+ * client address is stored. A network has one list, because an export covers
+ * the whole network and any of its sites can receive a request.
  *
  * @since 1.0.0
  * @param string $message The log message.
  * @param string $level   The log level.
  */
 function esse_store_log_in_database( string $message, string $level ): void {
-	$logs   = esse_get_retained_stored_logs( get_option( 'sse_error_logs', [] ), time() - ( 7 * DAY_IN_SECONDS ) );
+	$logs   = esse_get_retained_stored_logs( esse_read_current_network_option( 'sse_error_logs' ), time() - ( 7 * DAY_IN_SECONDS ) );
 	$record = [
 		'time'    => time(),
 		'level'   => sanitize_key( $level ),
@@ -105,7 +127,7 @@ function esse_store_log_in_database( string $message, string $level ): void {
 		$logs = array_slice( $logs, -20 );
 	}
 
-	update_option( 'sse_error_logs', $logs, false );
+	update_network_option( get_current_network_id(), 'sse_error_logs', $logs );
 }
 
 /**
@@ -168,13 +190,18 @@ function esse_get_retained_stored_logs( mixed $stored_logs, int $cutoff ): array
  * @return int Number of records removed or normalized away.
  */
 function esse_prune_expired_stored_logs(): int {
-	$stored_logs = esse_normalize_array_value( get_option( 'sse_error_logs', [] ) );
+	$stored_logs = esse_normalize_array_value( esse_read_current_network_option( 'sse_error_logs' ) );
 	$original    = $stored_logs;
 	$retained    = esse_get_retained_stored_logs( $stored_logs, time() - ( 7 * DAY_IN_SECONDS ) );
 	$removed     = max( 0, count( $original ) - count( $retained ) );
 
-	// update_option() avoids a database write when the normalized value is unchanged.
-	update_option( 'sse_error_logs', $retained, false );
+	// No database write takes place when the normalized value is unchanged.
+	update_network_option( get_current_network_id(), 'sse_error_logs', $retained );
+
+	// Earlier versions kept a list for each site of a network, which nothing reads or prunes any more.
+	if ( is_multisite() ) {
+		delete_option( 'sse_error_logs' );
+	}
 
 	return $removed;
 }
@@ -573,17 +600,17 @@ function esse_chmod_private_path( string $path, int $mode ): bool {
  *
  * A private mode alone does not make a directory private: when PHP runs as root, chmod also
  * succeeds on a directory that another local user created, and that user keeps control of it.
- * Without the posix extension the owner cannot be compared, and the check passes; the database
- * step then refuses to run, because it needs the same extension.
+ * Without the posix extension the owner cannot be compared, so the check fails. An export needs
+ * the same extension.
  *
  * @since 2.1.4
  * @param string $path Path to check, without following a final symbolic link.
- * @return bool True when the path is owned by the effective user, or the owner cannot be compared.
+ * @return bool True when the path is owned by the effective user.
  * @SuppressWarnings("PHPMD.ErrorControlOperator")
  */
 function esse_is_owned_by_current_process( string $path ): bool {
 	if ( ! function_exists( 'posix_geteuid' ) ) {
-		return true;
+		return false;
 	}
 
 	clearstatcache( true, $path );
@@ -599,16 +626,24 @@ function esse_is_owned_by_current_process( string $path ): bool {
  * In a shared temporary directory another local user can create the base while the real one is
  * absent. An archive in it could then be offered as an export of this site, and its owner could
  * replace a directory with a link while it is being deleted. Nobody else can replace or change a
- * private directory that this process owns.
+ * private directory that this process owns. The mode counts too: that user could move a directory
+ * there which this process owns and others can write to. One that others can only read is accepted,
+ * so that its exports are still deleted.
  *
  * @since 2.1.4
  * @param string $directory Export base directory path.
- * @return bool True when it is a real directory, not a link, and the effective user owns it.
+ * @return bool True when it is a real directory, not a link, that only the effective user, its owner, can write to.
  */
 function esse_is_trusted_export_base( string $directory ): bool {
 	clearstatcache( true, $directory );
 
-	return ! is_link( $directory ) && is_dir( $directory ) && esse_is_owned_by_current_process( $directory );
+	if ( is_link( $directory ) || ! is_dir( $directory ) || ! esse_is_owned_by_current_process( $directory ) ) {
+		return false;
+	}
+
+	$mode = esse_get_filesystem_mode( $directory );
+
+	return false !== $mode && 0 === ( $mode & 0022 );
 }
 
 /**

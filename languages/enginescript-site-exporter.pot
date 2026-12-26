@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-22T07:44:38+00:00\n"
+"POT-Creation-Date: 2026-12-26T07:15:42+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: enginescript-site-exporter\n"
@@ -393,62 +393,62 @@ msgstr ""
 msgid "Could not add a file to the archive: %s"
 msgstr ""
 
-#: includes/background.php:308
+#: includes/background.php:302
 msgid "The export was interrupted before it was finished, for example by a server restart or because the server ran out of memory. Its files were removed. You can start a new export."
 msgstr ""
 
-#: includes/background.php:343
+#: includes/background.php:337
 msgid "exporting the database"
 msgstr ""
 
-#: includes/background.php:344
+#: includes/background.php:338
 msgid "archiving the files"
 msgstr ""
 
-#: includes/background.php:345
+#: includes/background.php:339
 msgid "creating the ZIP file"
 msgstr ""
 
 #. translators: 1: current step, for example "archiving the files", 2: time of day, for example "3:15 pm"
-#: includes/background.php:350
+#: includes/background.php:344
 #, php-format
 msgid "An export is running: %1$s. It started at %2$s."
 msgstr ""
 
-#: includes/background.php:351
+#: includes/background.php:345
 msgid "starting"
 msgstr ""
 
-#: includes/background.php:409
+#: includes/background.php:403
 #: includes/process.php:223
-#: includes/process.php:600
+#: includes/process.php:616
 msgid "Secure process execution is disabled on this server."
 msgstr ""
 
-#: includes/background.php:482
-#: includes/background.php:496
+#: includes/background.php:500
+#: includes/background.php:519
 msgid "The background export could not be started."
 msgstr ""
 
 #. translators: %s: output of WP-CLI
-#: includes/background.php:498
+#: includes/background.php:521
 #, php-format
 msgid "The background export could not be started. WP-CLI reported: %s"
 msgstr ""
 
-#: includes/background.php:621
+#: includes/background.php:647
 msgid "The background process did not find the private export directory."
 msgstr ""
 
-#: includes/background.php:644
+#: includes/background.php:670
 msgid "No prepared export was found. Start an export on the Site Exporter page."
 msgstr ""
 
-#: includes/background.php:654
+#: includes/background.php:680
 msgid "Another process is already running this export."
 msgstr ""
 
-#: includes/cleanup.php:105
+#: includes/cleanup.php:122
 msgid "The recovery of an interrupted export could not be scheduled, so the export was not started."
 msgstr ""
 
@@ -590,7 +590,7 @@ msgid "Could not create the export directory. Please verify filesystem permissio
 msgstr ""
 
 #: includes/export.php:794
-#: includes/security.php:315
+#: includes/security.php:317
 msgid "The export directory exists but is not a safe private directory."
 msgstr ""
 
@@ -622,15 +622,15 @@ msgstr ""
 msgid "Could not secure the permissions of the database export file."
 msgstr ""
 
-#: includes/helpers.php:407
+#: includes/helpers.php:434
 msgid "Could not determine a private temporary directory for exports."
 msgstr ""
 
-#: includes/helpers.php:734
+#: includes/helpers.php:769
 msgid "Could not initialize the WordPress Filesystem API."
 msgstr ""
 
-#: includes/helpers.php:740
+#: includes/helpers.php:775
 msgid "This server does not provide the direct filesystem access required for secure exports."
 msgstr ""
 
@@ -695,15 +695,15 @@ msgid "Could not verify the WP-CLI executable identity."
 msgstr ""
 
 #: includes/process.php:368
-#: includes/process.php:481
+#: includes/process.php:495
 msgid "The WP-CLI database export could not be stopped safely."
 msgstr ""
 
-#: includes/process.php:464
+#: includes/process.php:478
 msgid "Could not start the WP-CLI database export."
 msgstr ""
 
-#: includes/process.php:605
+#: includes/process.php:621
 msgid "WP-CLI changed after validation, so the export was stopped."
 msgstr ""
 
@@ -732,10 +732,10 @@ msgstr ""
 msgid "Invalid export directory."
 msgstr ""
 
-#: includes/security.php:310
+#: includes/security.php:311
 msgid "This export has expired or was deleted. Create a new export."
 msgstr ""
 
-#: includes/security.php:320
+#: includes/security.php:322
 msgid "Invalid file path."
 msgstr ""

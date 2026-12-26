@@ -338,6 +338,9 @@ if ( ! function_exists( 'wp_cache_delete' ) ) {
 	 */
 	function wp_cache_delete( $key, $group = '' ): bool {
 		$GLOBALS['sse_test']['cache_deletes'][] = $group . ':' . $key;
+		if ( 'options:alloptions' === $group . ':' . $key ) {
+			unset( $GLOBALS['sse_test']['cron_copy'] );
+		}
 
 		return true;
 	}

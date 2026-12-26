@@ -94,22 +94,11 @@ function esse_normalize_export_job( mixed $job ): ?array {
 /**
  * Reads the job record from the database.
  *
- * The web server and WP-CLI are separate processes, and an object cache need not be shared
- * between them, so the cached copy is dropped first.
- *
  * @since 2.1.4
  * @return array{owner:string,state:string,step:string,user_id:int,max_file_size:int,updated_at:int,message:string,filename:string,skipped:array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int}}|null Canonical record, or null.
  */
 function esse_get_export_job(): ?array {
-	$name       = esse_get_export_job_option_name();
-	$network_id = get_current_network_id();
-	if ( is_multisite() ) {
-		wp_cache_delete( $network_id . ':' . $name, 'site-options' );
-	} else {
-		wp_cache_delete( $name, 'options' );
-	}
-
-	return esse_normalize_export_job( get_network_option( $network_id, $name, null ) );
+	return esse_normalize_export_job( esse_read_current_network_option( esse_get_export_job_option_name() ) );
 }
 
 /**
@@ -218,11 +207,13 @@ function esse_lock_export_worker_file( string $export_dir ) {
 /**
  * Checks whether the process of an export is gone.
  *
- * Before the process has created its lock file, the lease must be older than any start can take.
+ * The process locks the file before it records that it has taken over the export. Until then the
+ * file can be missing, or exist for a moment without its lock, so the lease must be older than any
+ * start can take.
  *
  * @since 2.1.4
  * @param array $lease Stored export lease.
- * @psalm-param array{heartbeat_at:int,expires_at:int,export_dir_name:string,...} $lease
+ * @psalm-param array{owner:string,heartbeat_at:int,expires_at:int,export_dir_name:string,...} $lease
  * @return bool True only when the export can no longer be running.
  * @SuppressWarnings("PHPMD.ErrorControlOperator")
  */
@@ -232,8 +223,11 @@ function esse_is_export_interrupted( array $lease ): bool {
 		return $lease['expires_at'] <= time();
 	}
 
-	$lock_path = trailingslashit( $export_dir ) . $lease['export_dir_name'] . '/' . esse_get_export_worker_file_names()['lock'];
-	if ( '' === $lease['export_dir_name'] || ! is_file( $lock_path ) ) {
+	// Read before the lock is tested: a process that has taken over holds its lock.
+	$job         = esse_get_export_job();
+	$is_starting = null !== $job && $job['owner'] === $lease['owner'] && 'starting' === $job['state'];
+	$lock_path   = trailingslashit( $export_dir ) . $lease['export_dir_name'] . '/' . esse_get_export_worker_file_names()['lock'];
+	if ( $is_starting || '' === $lease['export_dir_name'] || ! is_file( $lock_path ) ) {
 		return time() - $lease['heartbeat_at'] > 2 * ESSE_EXPORT_START_TIMEOUT_SECONDS;
 	}
 
@@ -445,17 +439,41 @@ function esse_wait_for_export_worker( string $owner, $alive_pipe ): bool {
 }
 
 /**
+ * Stops a background process that did not take over the export in time.
+ *
+ * Call this only after the lease was released. The process can then no longer take over the
+ * export, so a running export is never stopped here.
+ *
+ * @since 2.1.4
+ * @param int $process_group_id Process group of the process, or zero when it has ended.
+ */
+function esse_stop_export_worker( int $process_group_id ): void {
+	if ( $process_group_id <= 1 || ! posix_kill( -$process_group_id, 9 ) ) {
+		return;
+	}
+
+	// Its files are deleted next, so give the system a moment to end it.
+	for ( $attempt = 0; $attempt < 20; ++$attempt ) {
+		if ( ! esse_is_wp_cli_process_group_running( $process_group_id ) ) {
+			return;
+		}
+		usleep( 50000 );
+	}
+}
+
+/**
  * Starts a command apart from this request and waits until it has taken over the export.
  *
  * @since 2.1.4
- * @param array  $command    Command and arguments.
- * @param string $owner      Owner of the export lease.
- * @param string $export_dir Private export directory.
+ * @param array  $command          Command and arguments.
+ * @param string $owner            Owner of the export lease.
+ * @param string $export_dir       Private export directory.
+ * @param int    $process_group_id Set to the process group when the process still runs but did not take over in time.
  * @phpstan-param non-empty-list<string> $command
  * @psalm-param non-empty-list<string> $command
  * @return true|WP_Error True when the export runs in the background.
  */
-function esse_start_export_worker( array $command, string $owner, string $export_dir ): true|WP_Error {
+function esse_start_export_worker( array $command, string $owner, string $export_dir, int &$process_group_id = 0 ): true|WP_Error {
 	$launcher = esse_get_export_worker_launcher();
 	if ( is_wp_error( $launcher ) ) {
 		return $launcher;
@@ -482,7 +500,12 @@ function esse_start_export_worker( array $command, string $owner, string $export
 		return new WP_Error( 'export_worker_failed', __( 'The background export could not be started.', 'enginescript-site-exporter' ) );
 	}
 
+	// setsid keeps the process ID, which becomes the ID of the new session and its process group.
+	$session_id  = proc_get_status( $process )['pid'];
 	$has_started = esse_wait_for_export_worker( $owner, $pipes[3] );
+	if ( ! $has_started && ! feof( $pipes[3] ) ) {
+		$process_group_id = $session_id;
+	}
 	esse_close_wp_cli_process_pipes( $pipes );
 	proc_close( $process );
 	if ( $has_started ) {
@@ -503,13 +526,14 @@ function esse_start_export_worker( array $command, string $owner, string $export
  * Checks the requirements, creates the private directory, and starts the background process.
  *
  * @since 2.1.4
- * @param array      $lease        Owned export lease, updated with the private directory.
- * @param array|null $export_paths Export paths, set once the directory exists.
+ * @param array      $lease            Owned export lease, updated with the private directory.
+ * @param array|null $export_paths     Export paths, set once the directory exists.
+ * @param int        $process_group_id Set to the process group when the process still runs but did not take over in time.
  * @psalm-param array{owner:string,started_at:int,heartbeat_at:int,expires_at:int,export_dir_name:string} $lease
  * @psalm-param array{export_dir:string,export_dir_name:string}|null $export_paths
  * @return true|WP_Error True when the export runs in the background.
  */
-function esse_prepare_and_start_export_worker( array &$lease, ?array &$export_paths ): true|WP_Error {
+function esse_prepare_and_start_export_worker( array &$lease, ?array &$export_paths, int &$process_group_id ): true|WP_Error {
 	$wp_cli_path = esse_get_safe_wp_cli_path();
 	if ( is_wp_error( $wp_cli_path ) ) {
 		return $wp_cli_path;
@@ -533,7 +557,7 @@ function esse_prepare_and_start_export_worker( array &$lease, ?array &$export_pa
 		return $can_launch;
 	}
 
-	return esse_start_export_worker( $command, $lease['owner'], $export_paths['export_dir'] );
+	return esse_start_export_worker( $command, $lease['owner'], $export_paths['export_dir'], $process_group_id );
 }
 
 /**
@@ -565,14 +589,16 @@ function esse_start_background_export( int $max_file_size ): true|WP_Error {
 	esse_cleanup_stale_export_directories();
 	esse_create_export_job( $lease['owner'], $max_file_size );
 
-	$previous_umask = umask( 0077 );
-	$export_paths   = null;
-	$started        = null;
+	$previous_umask   = umask( 0077 );
+	$export_paths     = null;
+	$process_group_id = 0;
+	$started          = null;
 	try {
-		$started = esse_prepare_and_start_export_worker( $lease, $export_paths );
+		$started = esse_prepare_and_start_export_worker( $lease, $export_paths, $process_group_id );
 	} finally {
 		// The lease can only be released while no process has taken it over; one that did is left to work.
 		if ( true !== $started && esse_release_export_lease( esse_get_current_export_lease() ?? $lease ) ) {
+			esse_stop_export_worker( $process_group_id );
 			if ( is_array( $export_paths ) ) {
 				esse_delete_directory_tree( $export_paths['export_dir'] );
 			}

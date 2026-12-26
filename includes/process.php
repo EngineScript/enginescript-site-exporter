@@ -375,13 +375,13 @@ function esse_terminate_wp_cli_process( $process, int $process_group_id, array $
  * another local user can write to would let that user's program run as the web
  * server's user. Each directory is resolved first, and it and all its parents
  * must pass the checks that the WP-CLI executable's own directories pass. The
- * order is kept. Standard system directories are used when none is left.
+ * order is kept.
  *
  * @since 2.1.4
  * @param string $search_path Value of the PATH variable, or empty string.
- * @return string Search path for the child process, never empty.
+ * @return string Trusted part of the search path, or an empty string.
  */
-function esse_get_trusted_command_search_path( string $search_path ): string {
+function esse_filter_command_search_path( string $search_path ): string {
 	$trusted_directories = [];
 	foreach ( explode( PATH_SEPARATOR, $search_path ) as $directory ) {
 		// An empty or relative entry means the working directory.
@@ -395,11 +395,25 @@ function esse_get_trusted_command_search_path( string $search_path ): string {
 		}
 	}
 
-	if ( [] === $trusted_directories ) {
-		$trusted_directories = [ '/usr/bin', '/bin', '/usr/local/bin' ];
-	}
-
 	return implode( PATH_SEPARATOR, array_unique( $trusted_directories ) );
+}
+
+/**
+ * Gets the command search path for a child process.
+ *
+ * PHP-FPM clears the environment by default, so PATH can be missing. The standard system
+ * directories that pass the same checks are used when nothing of the inherited path is left.
+ *
+ * @since 2.1.4
+ * @param string $search_path Value of the PATH variable, or empty string.
+ * @return string Search path, or an empty string when no directory can be trusted. Nothing is started then.
+ */
+function esse_get_trusted_command_search_path( string $search_path ): string {
+	$trusted_path = esse_filter_command_search_path( $search_path );
+
+	return '' === $trusted_path
+		? esse_filter_command_search_path( implode( PATH_SEPARATOR, [ '/usr/bin', '/bin', '/usr/local/bin' ] ) )
+		: $trusted_path;
 }
 
 /**
@@ -592,10 +606,12 @@ function esse_verify_wp_cli_launch( array $command, array $expected_identity ): 
 		|| ! function_exists( 'proc_get_status' )
 		|| ! function_exists( 'proc_terminate' )
 		|| ! function_exists( 'proc_close' )
+		|| ! function_exists( 'posix_geteuid' )
 		|| ! function_exists( 'posix_getpgid' )
 		|| ! function_exists( 'posix_kill' )
 		|| ! function_exists( 'posix_get_last_error' )
 		|| is_wp_error( esse_get_wp_cli_process_group_launcher() )
+		|| '' === esse_get_trusted_command_search_path( esse_normalize_string_value( getenv( 'PATH', true ) ) )
 	) {
 		return new WP_Error( 'proc_open_disabled', __( 'Secure process execution is disabled on this server.', 'enginescript-site-exporter' ) );
 	}

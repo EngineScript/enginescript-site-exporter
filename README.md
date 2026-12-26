@@ -89,7 +89,7 @@ EngineScript Site Exporter is built with security as a priority:
 - **Secure Downloads**: All downloads are validated with WordPress nonces
 - **Request Validation**: WordPress nonce validation for all admin actions
 - **Path Traversal Protection**: Comprehensive file path validation
-- **Private Export Storage**: Exports are staged in random private directories with `0700` directories and `0600` files, below a base directory that is used only when it is a real directory owned by the user PHP runs as. On a server with other local users, define `WP_TEMP_DIR` as a private directory: in a shared temporary directory they can see the base directory's name and, while it does not exist, block exports by creating it
+- **Private Export Storage**: Exports are staged in random private directories with `0700` directories and `0600` files, below a base directory that is used only when it is a real directory that is owned by the user PHP runs as and that no other user can write to. On a server with other local users, define `WP_TEMP_DIR` as a private directory: in a shared temporary directory they can see the base directory's name and, while it does not exist, block exports by creating it
 - **Automatic Deletion**: Schedules cleanup after 2 hours; manual deletion is available if cron is delayed, and deactivating the plugin deletes every export
 - **Security Headers**: Implements proper headers for download operations
 - **Secure File Handling**: Uses WordPress Filesystem API for file operations
@@ -137,7 +137,7 @@ The export includes eligible themes, plugins, uploads, and other files under the
 
 ### What information is logged?
 
-The plugin stores up to 20 records per site in the database: each export, download, and deletion, and any error or security event. A record holds the time, the type, the message, and the user ID. No IP address is stored. Stored messages redact local absolute paths and are limited to 1,000 bytes. These records are kept whether or not debug logging is on, and the exporter page shows them. Their text is in English. When both `WP_DEBUG` and `WP_DEBUG_LOG` are enabled, the plugin also writes diagnostic messages to the WordPress debug log.
+The plugin stores up to 20 records in the database, for a single site or for a whole multisite network: each export, download, and deletion, and any error or security event. A record holds the time, the type, the message, and the user ID. No IP address is stored. Stored messages redact local absolute paths and are limited to 1,000 bytes. These records are kept whether or not debug logging is on, and the exporter page shows them. Their text is in English. When both `WP_DEBUG` and `WP_DEBUG_LOG` are enabled, the plugin also writes diagnostic messages to the WordPress debug log.
 
 Database records older than seven days are removed when housekeeping, recovery, or a later log write runs; cron delays can extend that period. The WordPress debug log is separate: messages there can include local paths, though never the random name of a private export directory, and its retention and access controls are managed by the host. Review and redact logs before sharing them.
 

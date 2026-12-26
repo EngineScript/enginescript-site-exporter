@@ -33,6 +33,17 @@ if ( ! defined( 'DAY_IN_SECONDS' ) ) {
 	define( 'DAY_IN_SECONDS', 86400 );
 }
 
+if ( 'Windows' === PHP_OS_FAMILY && ! function_exists( 'posix_geteuid' ) ) {
+	/**
+	 * Stand in for the posix extension, which Windows does not have. The plugin trusts no directory without it.
+	 *
+	 * @return int The owner that Windows reports for every file.
+	 */
+	function posix_geteuid() {
+		return 0;
+	}
+}
+
 /**
  * Thrown where WordPress would end the request with wp_die().
  */
@@ -198,6 +209,11 @@ class WP_Filesystem_Direct {
 		// Windows keeps no POSIX permissions, so the mode a test set is reported back, as on Linux.
 		if ( isset( self::$modes[ $path ] ) && file_exists( $path ) ) {
 			return substr( decoct( self::$modes[ $path ] ), -3 );
+		}
+
+		// A directory that a test made with mkdir() is private on Linux.
+		if ( 'Windows' === PHP_OS_FAMILY && is_dir( $path ) ) {
+			return '700';
 		}
 
 		return substr( decoct( (int) @fileperms( $path ) ), -3 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Mirrors WordPress.
@@ -942,6 +958,16 @@ function update_option( $name, $value ) {
 }
 
 /**
+ * Name under which the option store keeps a network option. A single site keeps its own option.
+ *
+ * @param string $name Option name.
+ * @return string
+ */
+function sse_test_network_option_name( $name ) {
+	return is_multisite() ? 'network:' . $name : $name;
+}
+
+/**
  * Get a network option. Like WordPress, a single site reads its own option.
  *
  * @param int    $network_id    Network ID.
@@ -951,7 +977,7 @@ function update_option( $name, $value ) {
  */
 function get_network_option( $network_id, $name, $default_value = false ) {
 	unset( $network_id );
-	return get_option( $name, $default_value );
+	return get_option( sse_test_network_option_name( $name ), $default_value );
 }
 
 /**
@@ -964,7 +990,7 @@ function get_network_option( $network_id, $name, $default_value = false ) {
  */
 function update_network_option( $network_id, $name, $value ) {
 	unset( $network_id );
-	return update_option( $name, $value );
+	return update_option( sse_test_network_option_name( $name ), $value );
 }
 
 /**
@@ -1049,6 +1075,9 @@ function wp_clear_scheduled_hook( $hook, $args = array() ) {
 /**
  * Record a single event, or return the error a test set in schedule_error.
  *
+ * WordPress stores all events in one option. When a test sets cron_copy, it stands for the copy
+ * that a long process read at its start: the new event is stored together with that copy.
+ *
  * @param int    $timestamp Run time.
  * @param string $hook      Hook name.
  * @param array  $args      Arguments.
@@ -1058,6 +1087,10 @@ function wp_clear_scheduled_hook( $hook, $args = array() ) {
 function wp_schedule_single_event( $timestamp, $hook, $args = array(), $wp_error = false ) {
 	if ( ! empty( $GLOBALS['sse_test']['schedule_error'] ) ) {
 		return new WP_Error( 'could_not_set', 'The cron event list could not be saved.' );
+	}
+
+	if ( isset( $GLOBALS['sse_test']['cron_copy'] ) ) {
+		$GLOBALS['sse_test']['single_events'] = $GLOBALS['sse_test']['cron_copy'];
 	}
 
 	$GLOBALS['sse_test']['single_events'][ $hook . '|' . serialize( $args ) ] = array( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Event key, as WordPress builds it.
@@ -1115,6 +1148,7 @@ function delete_option( $name ) {
  * @return bool True.
  */
 function delete_network_option( $network_id, $name ) {
+	unset( $GLOBALS['sse_test']['options'][ sse_test_network_option_name( $name ) ] );
 	$GLOBALS['sse_test']['deleted_network_options'][] = $network_id . ':' . $name;
 	if ( isset( $GLOBALS['wpdb'] ) && $GLOBALS['wpdb'] instanceof wpdb ) {
 		$GLOBALS['wpdb']->exec( 'DELETE FROM wp_sitemeta WHERE site_id = ? AND meta_key = ?', array( $network_id, $name ) );
