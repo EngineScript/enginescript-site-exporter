@@ -2791,6 +2791,8 @@ jobs:
                           $created[] = $directory;
                       }
                       $this->assertTrue(wp_mkdir_p($directory . '/' . $stale));
+                      // wp_mkdir_p() copies the mode of /tmp, and a base that others can write to is refused.
+                      $this->assertTrue(chmod($directory, 0700));
                       $this->assertTrue(chmod($directory . '/' . $stale, 0700));
                       $this->assertSame(3, file_put_contents($directory . '/' . $stale . '/old.txt', 'old'));
                       $this->assertTrue(touch($directory . '/' . $stale, time() - DAY_IN_SECONDS));
