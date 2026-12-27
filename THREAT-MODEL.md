@@ -172,7 +172,7 @@ Deployment facts:
 - reached by: P6, P7
 - input: fork PR code and metadata (branch names, titles), issue text, dependency updates.
 - invariants:
-  - I38 The only `pull_request_target` workflow posts a fixed comment and checks out no code. Enforced: `.github/workflows/new-pull-request.yml`.
+  - I38 No workflow uses `pull_request_target`, so a run for a fork's pull request gets a read-only token and no secrets. Enforced: `.github/workflows/*.yml`.
   - I39 Every `uses:` is pinned to a 40-character commit SHA. Checkouts set `persist-credentials: false`, except in `branch-cleanup.yml`, which runs only for merged PRs whose head repository is this one and passes the branch name through an environment variable. Enforced: `.github/workflows/*.yml`.
   - I40 The top-level permissions are read-only or scoped per job. `contents: write` appears only in `release.yml`, `branch-cleanup.yml`, and `wp-tested-up-to.yml`, none of which runs for fork PR code. Enforced: `.github/workflows/*.yml`.
   - I41 A release runs only on `main` or `master`. It requires a successful `wp-compatibility-test.yml` push run for the same SHA with every named job, and it builds the ZIP from an allowlist checked by `check-plugin-package.py`. Enforced: `.github/workflows/release.yml`; `.github/scripts/check-plugin-package.py`.
