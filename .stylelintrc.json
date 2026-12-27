@@ -113,9 +113,6 @@
     "declaration-block-no-shorthand-property-overrides": [
       true
     ],
-    "declaration-block-single-line-max-declarations": [
-      1
-    ],
     "declaration-empty-line-before": [
       "always",
       {
@@ -277,6 +274,15 @@
       {
         "message": "Selector should use lowercase and separate words with hyphens (selector-id-pattern)"
       }
+    ],
+    "selector-no-deprecated": [
+      true
+    ],
+    "selector-no-invalid": [
+      true
+    ],
+    "selector-no-unmatchable": [
+      true
     ],
     "selector-no-vendor-prefix": [
       true

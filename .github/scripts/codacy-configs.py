@@ -45,6 +45,9 @@ CODACY_PHPCS_STANDARDS = (
     "SlevomatCodingStandard",
     "VariableAnalysis",
 )
+# Rules that Codacy's Stylelint 17 does not have. It would report each one as an unknown rule on
+# every CSS file. Remove this list when Codacy runs Stylelint 18.
+NOT_IN_CODACY_STYLELINT = {"at-charset-rule-no-invalid", "value-no-invalid"}
 BEGIN = "    <!-- BEGIN GENERATED RULES: python .github/scripts/codacy-configs.py phpcs -->"
 END = "    <!-- END GENERATED RULES -->"
 # A message code (Standard.Category.Sniff.Code) has three dots; a sniff code has two.
@@ -122,7 +125,11 @@ def update_stylelint(*, check: bool) -> bool:
     command = [npx, "--no-install", "stylelint", "--config", "stylelint-wordpress.json", "--print-config"]
     resolved = json.loads(run([*command, sample.relative_to(ROOT).as_posix()]))
     # Rules with a "/" come from plugins, which Codacy does not install.
-    rules = {name: value for name, value in sorted(resolved["rules"].items()) if "/" not in name}
+    rules = {
+        name: value
+        for name, value in sorted(resolved["rules"].items())
+        if "/" not in name and name not in NOT_IN_CODACY_STYLELINT
+    }
     path = ROOT / ".stylelintrc.json"
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     return write(path, text, json.dumps({"rules": rules}, indent=2) + "\n", check=check)

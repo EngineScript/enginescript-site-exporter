@@ -118,12 +118,6 @@ updates:
       - dependency-name: "eslint-plugin-unicorn"
         update-types:
           - "version-update:semver-major"
-      # @wordpress/stylelint-config accepts Stylelint 17 at most. With Stylelint 18, "npm ls"
-      # reports an invalid tree and the lint job fails. Remove this entry when a release of
-      # the WordPress config supports Stylelint 18.
-      - dependency-name: "stylelint"
-        update-types:
-          - "version-update:semver-major"
 
   # Updates for the Python linters that the lint job installs
   - package-ecosystem: "pip"
