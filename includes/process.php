@@ -179,7 +179,7 @@ function esse_get_executable_identity( string $path ): array|WP_Error {
  * BusyBox selects the applet from its first argument when the trusted path
  * resolves to the shared BusyBox executable.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $name Program name, such as `setsid`.
  * @return array<int,string> Command, or an empty array when no trusted program is found.
  * @phpstan-return list<string>
@@ -377,7 +377,7 @@ function esse_terminate_wp_cli_process( $process, int $process_group_id, array $
  * must pass the checks that the WP-CLI executable's own directories pass. The
  * order is kept.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $search_path Value of the PATH variable, or empty string.
  * @return string Trusted part of the search path, or an empty string.
  */
@@ -404,7 +404,7 @@ function esse_filter_command_search_path( string $search_path ): string {
  * PHP-FPM clears the environment by default, so PATH can be missing. The standard system
  * directories that pass the same checks are used when nothing of the inherited path is left.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $search_path Value of the PATH variable, or empty string.
  * @return string Search path, or an empty string when no directory can be trusted. Nothing is started then.
  */
@@ -582,7 +582,7 @@ function esse_close_wp_cli_process_pipes( array $pipes ): void {
 /**
  * Gets the argument that WP-CLI needs when it runs as root.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @return list<string> The argument when this process runs as root, otherwise nothing.
  */
 function esse_get_wp_cli_root_arguments(): array {
@@ -592,7 +592,7 @@ function esse_get_wp_cli_root_arguments(): array {
 /**
  * Checks process support and that WP-CLI is still the executable that was validated.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param array                  $command           Command and arguments.
  * @param array{dev:int,ino:int} $expected_identity Previously verified executable identity.
  * @phpstan-param non-empty-list<string> $command
@@ -778,7 +778,7 @@ function esse_wp_cli_has_safe_mode( string $path ): bool {
  * as are trusted. Without the posix extension only root is; the database
  * export needs that extension anyway.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param int $owner Numeric user ID of the owner.
  * @return bool True for root and for the effective user of this process.
  */

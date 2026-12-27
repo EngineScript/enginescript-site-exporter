@@ -163,7 +163,7 @@ function esse_render_exporter_notices(): void {
  * The page remembers per user which result was shown. The job record itself is not changed here,
  * because another export can replace it at any moment.
  *
- * @since 2.1.4
+ * @since 2.2.0
  */
 function esse_render_export_result_notice(): void {
 	$job      = esse_get_export_job();
@@ -534,7 +534,7 @@ function esse_render_site_layout_error( string $message ): void {
  *
  * The page script asks for the state now and then, and reloads the page when the export has ended.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param array{started_at:int,step:string} $export Running export.
  */
 function esse_render_running_export( array $export ): void {

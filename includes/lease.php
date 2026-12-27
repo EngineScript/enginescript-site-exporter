@@ -260,7 +260,7 @@ function esse_add_export_lease_option( array $lease ): bool {
  * that server from working out the name and holding the lock, and the database name keeps a clone
  * with the same salts apart.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $table    Table that stores the lease.
  * @param int    $scope_id Network ID, or 0 on a single site.
  * @return string Lock name, within the 64 characters that MySQL accepts.
@@ -666,7 +666,7 @@ function esse_renew_current_export_lease( bool $force = false ): true|WP_Error {
  *
  * The stored value always changes, so the request can no longer release the lease.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param array $lease Stored lease data.
  * @psalm-param array{owner:string,started_at:int,heartbeat_at:int,expires_at:int,export_dir_name:string} $lease
  * @return array{owner:string,started_at:int,heartbeat_at:int,expires_at:int,export_dir_name:string}|WP_Error Updated lease data.

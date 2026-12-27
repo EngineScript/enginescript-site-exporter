@@ -72,7 +72,7 @@ function esse_normalize_filesystem_scalar( mixed $value ): int|string|false {
  * The web server and WP-CLI are separate processes, and an object cache need not be shared
  * between them, so the cached copy is dropped first.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $name Option name.
  * @return mixed Untrusted stored value, or null when the option does not exist.
  */
@@ -372,7 +372,7 @@ function esse_is_engine_script_archive_filename( string $filename ): bool {
 /**
  * Gets the option name of the recorded temporary directory.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @return string Option name.
  */
 function esse_get_export_temp_directory_option_name(): string {
@@ -387,7 +387,7 @@ function esse_get_export_temp_directory_option_name(): string {
  * the website recorded. Only the parent directory is recorded; the checks of the export directory
  * itself apply as always.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @return string Directory path, or an empty string when none is known.
  */
 function esse_get_export_temp_directory(): string {
@@ -404,7 +404,7 @@ function esse_get_export_temp_directory(): string {
 /**
  * Records the temporary directory of the website for command line processes.
  *
- * @since 2.1.4
+ * @since 2.2.0
  */
 function esse_record_export_temp_directory(): void {
 	update_network_option( get_current_network_id(), esse_get_export_temp_directory_option_name(), esse_get_export_temp_directory() );
@@ -603,7 +603,7 @@ function esse_chmod_private_path( string $path, int $mode ): bool {
  * Without the posix extension the owner cannot be compared, so the check fails. An export needs
  * the same extension.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $path Path to check, without following a final symbolic link.
  * @return bool True when the path is owned by the effective user.
  * @SuppressWarnings("PHPMD.ErrorControlOperator")
@@ -630,7 +630,7 @@ function esse_is_owned_by_current_process( string $path ): bool {
  * there which this process owns and others can write to. One that others can only read is accepted,
  * so that its exports are still deleted.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $directory Export base directory path.
  * @return bool True when it is a real directory, not a link, that only the effective user, its owner, can write to.
  */

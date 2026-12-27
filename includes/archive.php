@@ -847,7 +847,7 @@ function esse_write_wordpress_files_to_tar( $archive_handle, string $archive_pat
  * all the same, so the time, lease, and free-space limits are also checked at
  * every hundredth entry that the walk meets, kept or not.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param resource $archive_handle Open gzip output handle.
  * @param string   $source_path    Normalized export source directory, without a trailing slash.
  * @param string   $archive_path   Generated tar.gz path.
@@ -1102,7 +1102,7 @@ function esse_write_tar_directory_entry( $archive_handle, SplFileInfo $file_info
  * file keeps its directories. The path must still resolve to itself, which it does only when no
  * part of it is a link, and name the file that was opened.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param resource $source_handle Open source file handle.
  * @param string   $file_path     Resolved source file path that passed the containment check.
  * @return bool True when the open file is the one at that path.
@@ -1126,7 +1126,7 @@ function esse_is_opened_export_source_unchanged( $source_handle, string $file_pa
  * A site can replace a file at any moment, as a cache does, so a changed file is opened again a
  * few times before it is given up.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $file_path Resolved source file path that passed the containment check.
  * @return resource|false Open file handle, or false when the file cannot be opened safely.
  * @SuppressWarnings("PHPMD.ErrorControlOperator")

@@ -38,7 +38,7 @@ function esse_cleanup_files( array $files ): void {
  * the old copy, and events that other requests added meanwhile, such as a post to publish, would
  * be lost.
  *
- * @since 2.1.4
+ * @since 2.2.0
  */
 function esse_refresh_scheduled_events(): void {
 	wp_cache_delete( 'alloptions', 'options' );

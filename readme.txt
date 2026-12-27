@@ -3,7 +3,7 @@ Contributors: enginescript
 Tags: backup, export, migration, site export, database export
 Requires at least: 7.0
 Tested up to: 7.2
-Stable tag: 2.1.3
+Stable tag: 2.2.0
 Requires PHP: 8.3
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -130,7 +130,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 Released entries describe their historical versions, including earlier tool results and security claims. They are not guarantees about the current build; see the current installation instructions and FAQs for supported behavior.
 
-= 2.1.4 - Unreleased =
+= 2.2.0 =
 * **Feature**: The export runs in the background, in a WP-CLI process of its own, so the web server's and PHP's request time limits no longer stop the export of a large site. The page shows the current step and reloads when the export has ended; it can be closed in the meantime
 * **Change**: A finished export is deleted 2 hours after its creation, no longer after 5 minutes, so that there is time to notice and download it
 * **Fix**: An export whose process was killed is noticed at the next page view: the page says so, the files are removed, and a new export can start at once

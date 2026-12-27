@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Gets the option name of the export job record.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @return string Option name.
  */
 function esse_get_export_job_option_name(): string {
@@ -36,7 +36,7 @@ function esse_get_export_job_option_name(): string {
 /**
  * Gets the names that the background process uses in the private export directory.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @return array{lock:string,log:string} File names.
  */
 function esse_get_export_worker_file_names(): array {
@@ -49,7 +49,7 @@ function esse_get_export_worker_file_names(): array {
 /**
  * Narrows a stored job record to its canonical shape.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param mixed $job Untrusted stored value.
  * @return array{owner:string,state:string,step:string,user_id:int,max_file_size:int,updated_at:int,message:string,filename:string,skipped:array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int}}|null Canonical record, or null.
  */
@@ -94,7 +94,7 @@ function esse_normalize_export_job( mixed $job ): ?array {
 /**
  * Reads the job record from the database.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @return array{owner:string,state:string,step:string,user_id:int,max_file_size:int,updated_at:int,message:string,filename:string,skipped:array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int}}|null Canonical record, or null.
  */
 function esse_get_export_job(): ?array {
@@ -104,7 +104,7 @@ function esse_get_export_job(): ?array {
 /**
  * Stores the record of an export that is about to start, in place of the previous one.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $owner         Owner of the export lease.
  * @param int    $max_file_size Per-file size limit selected on the form, in bytes; zero means no limit.
  */
@@ -129,7 +129,7 @@ function esse_create_export_job( string $owner, int $max_file_size ): void {
 /**
  * Changes the job record of one export. The record of another export is left alone.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $owner   Owner of the export lease.
  * @param array  $changes Fields to change.
  * @psalm-param array{state?:string,step?:string,message?:string,filename?:string,skipped?:array{unreadable:int,links:int,special:int,backslash:int,large:int,changed:int}} $changes
@@ -146,7 +146,7 @@ function esse_update_export_job( string $owner, array $changes ): void {
 /**
  * Records which part of the work the current export has reached.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $step Step key.
  * @psalm-param 'database'|'files'|'bundle' $step
  */
@@ -160,7 +160,7 @@ function esse_report_export_step( string $step ): void {
 /**
  * Records that an export failed, for the page and in the log.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $owner   Owner of the export lease.
  * @param string $message Translated error message.
  */
@@ -181,7 +181,7 @@ function esse_fail_export_job( string $owner, string $message ): void {
  * The page tests the lock with a shared lock for a moment, so an attempt that finds it taken is
  * repeated.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $export_dir Private export directory.
  * @return resource|null Locked handle, or null when another process holds the lock.
  * @SuppressWarnings("PHPMD.ErrorControlOperator")
@@ -211,7 +211,7 @@ function esse_lock_export_worker_file( string $export_dir ) {
  * file can be missing, or exist for a moment without its lock, so the lease must be older than any
  * start can take.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param array $lease Stored export lease.
  * @psalm-param array{owner:string,heartbeat_at:int,expires_at:int,export_dir_name:string,...} $lease
  * @return bool True only when the export can no longer be running.
@@ -247,7 +247,7 @@ function esse_is_export_interrupted( array $lease ): bool {
  *
  * WP-CLI and PHP print hints around an error, so the lines that name an error are preferred.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $export_dir Private export directory.
  * @return string Error lines, or else the last lines of the output, or an empty string.
  */
@@ -272,7 +272,7 @@ function esse_get_export_worker_output( string $export_dir ): string {
  * Deleting the exact stored lease decides the race with an export that ends normally at this
  * moment: it removes its own lease, and then nothing is done here.
  *
- * @since 2.1.4
+ * @since 2.2.0
  */
 function esse_recover_interrupted_export(): void {
 	$lease = esse_get_stored_export_lease();
@@ -295,7 +295,7 @@ function esse_recover_interrupted_export(): void {
 /**
  * Gets the message for an export whose process ended without finishing it.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @return string Translated message.
  */
 function esse_get_interrupted_export_message(): string {
@@ -305,7 +305,7 @@ function esse_get_interrupted_export_message(): string {
 /**
  * Gets the export that is running now.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @return array{started_at:int,step:string}|null Start time and step, or null when no export runs.
  */
 function esse_get_running_export(): ?array {
@@ -328,7 +328,7 @@ function esse_get_running_export(): ?array {
  *
  * The text changes only with the step, because a screen reader announces every change.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param array{started_at:int,step:string} $export Running export.
  * @return string Translated sentence.
  */
@@ -350,7 +350,7 @@ function esse_get_running_export_message( array $export ): string {
 /**
  * Answers the page's question whether an export is still running.
  *
- * @since 2.1.4
+ * @since 2.2.0
  */
 function esse_handle_export_status(): void {
 	if ( false === check_ajax_referer( 'sse_export_status', false, false ) || ! esse_current_user_can_export_site() ) {
@@ -371,7 +371,7 @@ function esse_handle_export_status(): void {
  *
  * The URL is passed because wp-config.php files often read the host name of the request.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $wp_cli_path Validated path of the WP-CLI executable.
  * @param string $owner       Owner of the export lease.
  * @return non-empty-list<string> Command and arguments.
@@ -391,7 +391,7 @@ function esse_get_export_worker_command( string $wp_cli_path, string $owner ): a
  * its database connection, are closed. The command is passed as separate arguments, which the
  * shell does not interpret.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @return array<int,string>|WP_Error Command prefix.
  * @phpstan-return non-empty-list<string>|WP_Error
  * @psalm-return non-empty-list<string>|WP_Error
@@ -409,7 +409,7 @@ function esse_get_export_worker_launcher(): array|WP_Error {
 /**
  * Waits until the background process has taken over the export.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string   $owner      Owner of the export lease.
  * @param resource $alive_pipe Pipe that closes when the process ends.
  * @return bool True when the process took over.
@@ -444,7 +444,7 @@ function esse_wait_for_export_worker( string $owner, $alive_pipe ): bool {
  * Call this only after the lease was released. The process can then no longer take over the
  * export, so a running export is never stopped here.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param int $process_group_id Process group of the process, or zero when it has ended.
  */
 function esse_stop_export_worker( int $process_group_id ): void {
@@ -464,7 +464,7 @@ function esse_stop_export_worker( int $process_group_id ): void {
 /**
  * Starts a command apart from this request and waits until it has taken over the export.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param array  $command          Command and arguments.
  * @param string $owner            Owner of the export lease.
  * @param string $export_dir       Private export directory.
@@ -525,7 +525,7 @@ function esse_start_export_worker( array $command, string $owner, string $export
 /**
  * Checks the requirements, creates the private directory, and starts the background process.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param array      $lease            Owned export lease, updated with the private directory.
  * @param array|null $export_paths     Export paths, set once the directory exists.
  * @param int        $process_group_id Set to the process group when the process still runs but did not take over in time.
@@ -566,7 +566,7 @@ function esse_prepare_and_start_export_worker( array &$lease, ?array &$export_pa
  * When this returns true, the background process owns the lease and the private directory. On
  * failure both are removed again.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param int $max_file_size Per-file size limit selected on the form, in bytes; zero means no limit.
  * @return true|WP_Error True when the export runs in the background.
  */
@@ -618,7 +618,7 @@ function esse_start_background_export( int $max_file_size ): true|WP_Error {
 /**
  * Runs a prepared export. This is the WP-CLI command that the export request starts.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param array<array-key,mixed> $args Positional arguments: the owner of the export lease.
  * @SuppressWarnings("PHPMD.StaticAccess") WP-CLI offers only static methods.
  */
@@ -632,7 +632,7 @@ function esse_run_export_command( array $args ): void {
 /**
  * Gets the private directory that the export request created.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $export_dir_name Directory name in the export lease.
  * @return array{export_dir:string,export_dir_name:string}|WP_Error Export paths or error.
  */
@@ -659,7 +659,7 @@ function esse_get_prepared_export_paths( string $export_dir_name ): array|WP_Err
  * An error is returned only while the starting request still owns the export and cleans up. Later
  * failures are recorded in the job.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $owner Owner of the export lease.
  * @return true|WP_Error True when the export was taken over, whatever its result.
  */
@@ -700,7 +700,7 @@ function esse_run_background_export( string $owner ): true|WP_Error {
 /**
  * Builds the archive, records the result, and releases everything the export holds.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string                                          $owner         Owner of the export lease.
  * @param array{export_dir:string,export_dir_name:string} $export_paths  Private export paths.
  * @param int                                             $max_file_size Per-file size limit in bytes; zero means no limit.
