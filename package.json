@@ -11,12 +11,17 @@
     "lint:biome": "biome lint .",
     "lint:js": "eslint --config eslint.wordpress.config.mjs --max-warnings 0 .",
     "lint:md": "markdownlint-cli2",
+    "mutation": "stryker run",
     "test": "node --test \"tests/js/**/*.test.mjs\"",
     "pretest:coverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=js/admin.js --test-coverage-lines=96 --test-coverage-branches=85 --test-coverage-functions=95 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"tests/js/**/*.test.mjs\""
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.1",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/tap-runner": "10.2.0",
     "@wordpress/browserslist-config": "7.3.0",
     "@wordpress/eslint-plugin": "29.0.0",
     "@wordpress/stylelint-config": "28.0.1",
@@ -36,6 +41,16 @@
   "overrides": {
     "smol-toml": "1.9.1",
     "katex": "0.19.0",
-    "re2js": "2.8.7"
+    "re2js": "2.8.7",
+    "@stryker-mutator/core": {
+      "minimatch": "11.0.20"
+    },
+    "@stryker-mutator/tap-runner": {
+      "glob": "14.0.9",
+      "minimatch": "11.0.20"
+    },
+    "typed-rest-client": {
+      "qs": "6.17.2"
+    }
   }
 }

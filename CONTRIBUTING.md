@@ -73,7 +73,9 @@ npm run test:coverage
 
 - **Unit tests** (`tests/unit`, run by `composer test`): PHPUnit tests that run without WordPress. `tests/bootstrap.php` defines stand-ins for the WordPress functions the plugin calls, and `tests/SseTestCase.php` is the base class of the unit tests. Code that needs a real database, a real WordPress filesystem object, scheduled events, or a child process is left to the integration tests.
 - **WordPress integration tests**: the compatibility workflow writes this suite into `tests/integration` on the runner and runs it against real WordPress versions. It is not kept in the repository.
+- **Full export test** (`tests/e2e`): exports a WordPress site in Docker in a real browser, downloads the archive, restores it on an empty server the way EngineScript does, and compares every file and database row. It runs in Chromium, Firefox, and WebKit. The compatibility workflow runs it on every push and pull request; `tests/e2e/README.md` explains how to run it locally.
 - **JavaScript tests** (`tests/js`, run by `npm test`): Node.js test runner tests for the admin script. `tests/js/render-admin-page.php` builds the page markup with the plugin's own PHP, and the real `js/admin.js` runs inside jsdom. PHP must be on the `PATH`. `npm run test:coverage` runs them with coverage of `js/admin.js`, fails below the line, branch, and function minimums in `package.json`, as CI does, and writes `coverage/lcov.info`.
+- **Mutation tests**: Infection changes the shipped PHP one piece at a time and runs the unit tests: a change that no test notices marks a gap. `composer mutation:changed` covers the lines your branch changes; `composer mutation` covers everything and takes about 6 minutes. `npm run mutation` (Stryker) does the same for `js/admin.js`. Run the one for the language you changed before you open a pull request that changes the plugin's PHP or JavaScript, and add a test for each gap it shows, or say in the pull request why it is harmless. They run locally only, not in CI, and the PHP ones need Docker: they run in a container on a copy of the repository, because changed code can write or delete at a wrong path.
 
 ## File Structure
 
@@ -99,7 +101,8 @@ enginescript-site-exporter/
 |   |-- bootstrap.php                   # WordPress stand-ins for the unit and JavaScript tests
 |   |-- SseTestCase.php                 # Base class of the unit tests
 |   |-- unit/                           # PHPUnit unit tests
-|   `-- js/                             # JavaScript tests
+|   |-- js/                             # JavaScript tests
+|   `-- e2e/                            # Full export test
 |-- stubs/                              # Static-analysis stubs
 |-- README.md                           # Project documentation
 |-- readme.txt                          # Plugin readme; the only readme in the release package

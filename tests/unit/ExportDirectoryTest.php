@@ -32,6 +32,9 @@ final class ExportDirectoryTest extends SseTestCase {
 		$this->assertDirectoryExists( $base );
 		$this->assertTrue( esse_is_owned_by_current_process( $base ) );
 		$this->assertTrue( esse_has_private_mode( $base ) );
+		$GLOBALS['wp_filesystem']->chmod( $base, 0701 );
+		$this->assertFalse( esse_has_private_mode( $base ), 'A single right for others is not private.' );
+		$GLOBALS['wp_filesystem']->chmod( $base, 0700 );
 	}
 
 	/**
