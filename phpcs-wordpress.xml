@@ -15,8 +15,9 @@
     <exclude-pattern>*/build/*</exclude-pattern>
     <exclude-pattern>*/dist/*</exclude-pattern>
     <exclude-pattern>*/stubs/*</exclude-pattern>
-    <exclude-pattern>*.css</exclude-pattern>
-    <exclude-pattern>*.js</exclude-pattern>
+    <!-- PHPCS reads a pattern as a regular expression: without the backslash, the dot matches any character. -->
+    <exclude-pattern>*\.css</exclude-pattern>
+    <exclude-pattern>*\.js</exclude-pattern>
 
     <!-- Use WordPress-Extra coding standards (includes WordPress-Core) -->
     <rule ref="WordPress-Extra">
