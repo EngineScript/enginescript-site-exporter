@@ -2,7 +2,7 @@
 /**
  * Plugin Name: EngineScript Site Exporter
  * Description: Exports the site files and the database as an EngineScript-compatible site archive.
- * Version: 2.1.3
+ * Version: 2.2.0
  * Author: EngineScript
  * Requires at least: 7.0
  * Requires PHP: 8.3
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // Define plugin version.
 if ( ! defined( 'ESSE_VERSION' ) ) {
-	define( 'ESSE_VERSION', '2.1.3' );
+	define( 'ESSE_VERSION', '2.2.0' );
 }
 
 // Define allowed file extensions for export operations.

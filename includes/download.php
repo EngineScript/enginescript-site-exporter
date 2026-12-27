@@ -301,7 +301,7 @@ function esse_output_file_content( $handle, string $filename, int $expected_size
 /**
  * Opens a download, starts its rate limit, records it, and sends its headers.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param array{filename:string,filepath:string,filesize:int,device:int,inode:int} $file_data Validated file information.
  * @return array{handle:resource,filename:string,filesize:int} Opened download.
  */

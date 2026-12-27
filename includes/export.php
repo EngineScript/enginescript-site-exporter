@@ -926,7 +926,7 @@ function esse_create_index_file( string $export_dir ): void {
  *   RELOAD privilege, which a WordPress database user rarely has. mariadb-dump does not know the
  *   option; the "loose-" prefix makes that a warning and not an error.
  *
- * @since 2.1.4
+ * @since 2.2.0
  * @param string $wp_cli_path Validated path of the WP-CLI executable.
  * @param string $db_filepath Path of the dump to create.
  * @return non-empty-list<string> Command and arguments.

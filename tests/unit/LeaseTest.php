@@ -204,7 +204,7 @@ final class LeaseTest extends SseTestCase {
 		$this->assertNotSame( $name, esse_get_export_lease_lock_name( 'other_options', 0 ) );
 		$this->assertNotSame( $name, esse_get_export_lease_lock_name( 'wp_options', 1 ) );
 
-		// The name used before 2.1.4 held no secret, so another database account could work it out.
+		// The name used before 2.2.0 held no secret, so another database account could work it out.
 		$this->assertNotSame( 'sse:' . substr( hash( 'sha256', 'wp_options:0:sse_export_lease' ), 0, 48 ), $name );
 
 		$GLOBALS['sse_test']['uuids'] = array( self::OWNER );
