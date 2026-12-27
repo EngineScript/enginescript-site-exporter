@@ -416,7 +416,7 @@ final class AdminPageTest extends SseTestCase {
 			$fields
 		);
 
-		$this->assertSame( 'Delete ' . self::ARCHIVE, $page->evaluate( 'string(.//button[@type="submit"]/@aria-label)', $form ) );
+		$this->assertSame( 'Delete Export File: ' . self::ARCHIVE, $page->evaluate( 'string(.//button[@type="submit"]/@aria-label)', $form ) );
 	}
 
 	/**
@@ -435,7 +435,7 @@ final class AdminPageTest extends SseTestCase {
 
 		$links = $page->query( '//a' );
 		$this->assertSame( 1, $links->length );
-		$this->assertSame( 'Download ' . self::ARCHIVE, $links->item( 0 )->getAttribute( 'aria-label' ) );
+		$this->assertSame( 'Download Export File: ' . self::ARCHIVE, $links->item( 0 )->getAttribute( 'aria-label' ) );
 
 		$url = $links->item( 0 )->getAttribute( 'href' );
 		$this->assertStringStartsWith( 'https://example.test/wp-admin/admin-post.php?', $url );
