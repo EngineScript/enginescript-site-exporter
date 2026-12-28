@@ -39,6 +39,8 @@ function siteState( server ) {
 function differences( expected, actual ) {
 	const lines = [];
 	for ( const name of new Set( [ ...Object.keys( expected ), ...Object.keys( actual ) ] ) ) {
+		// The texts are compared, not used as keys, and both come from the same script.
+		// nosemgrep: javascript.lang.correctness.no-stringify-keys.no-stringify-keys
 		const [ before, after ] = [ JSON.stringify( expected[ name ] ), JSON.stringify( actual[ name ] ) ];
 		if ( after === undefined ) {
 			lines.push( `missing: ${ name }` );

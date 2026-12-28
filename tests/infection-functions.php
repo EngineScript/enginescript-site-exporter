@@ -55,5 +55,5 @@
 	$copy = (string) tempnam( sys_get_temp_dir(), 'infection' );
 	file_put_contents( $copy, $code );
 	require $copy;
-	unlink( $copy );
+	unlink( $copy ); /* nosemgrep: php.lang.security.unlink-use.unlink-use */
 } )();

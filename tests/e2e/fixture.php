@@ -89,7 +89,7 @@ e2e_require( $statement->execute( [ 1, $text ] ), 'MyISAM row' );
 $statement = $dbh->prepare( "INSERT INTO {$wpdb->prefix}e2e_latin VALUES (?, ?)" );
 e2e_require( $statement->execute( [ 1, 'Café à la crème €' ] ), 'latin1 row' );
 foreach ( array_chunk( range( 1, 20000 ), 1000 ) as $chunk ) {
-	$values = implode( ',', array_map( static fn( int $id ): string => "({$id},'" . md5( (string) $id ) . "')", $chunk ) );
+	$values = implode( ',', array_map( static fn( int $id ): string => "({$id},'" . hash( 'xxh128', (string) $id ) . "')", $chunk ) );
 	e2e_require( false !== $dbh->query( "INSERT INTO {$wpdb->prefix}e2e_many VALUES {$values}" ), 'many rows' );
 }
 

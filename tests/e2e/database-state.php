@@ -35,7 +35,7 @@ foreach ( $database->query( 'SHOW TABLES' )->fetch_all() as [ $table ] ) {
 		if ( isset( $volatile[ $table ] ) && 1 === preg_match( $volatile[ $table ], $row[ $name_key[ $table ] ] ) ) {
 			continue;
 		}
-		$rows[] = ( $row[ $name_key[ $table ] ?? '' ] ?? reset( $row ) ) . ' ' . md5( serialize( $row ) );
+		$rows[] = ( $row[ $name_key[ $table ] ?? '' ] ?? reset( $row ) ) . ' ' . hash( 'sha256', serialize( $row ) );
 	}
 	sort( $rows, SORT_STRING );
 	$state[ $table ] = [
