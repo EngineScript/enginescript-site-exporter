@@ -53,7 +53,7 @@ start_server() {
 # What a server needs besides PHP: WP-CLI, and the database client that WP-CLI calls.
 install_tools() {
 	docker exec "$1" sh -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends mariadb-client unzip >/dev/null 2>&1 &&
-		curl -sSfL -o /usr/local/bin/wp https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar && chmod 755 /usr/local/bin/wp'
+		curl -sSfL --retry 5 -o /usr/local/bin/wp https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar && chmod 755 /usr/local/bin/wp'
 }
 
 cli() {
