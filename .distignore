@@ -65,6 +65,7 @@
 /composer.lock
 /eslint.config.mjs
 /eslint.wordpress.config.mjs
+/infection.json5
 /phpcs.xml
 /bandit.yml
 /biome.json
@@ -78,6 +79,7 @@
 /stylelint-wordpress.json
 /psalm.xml
 /rector.php
+/stryker.config.json
 /tslint.json
 /bin
 /stubs

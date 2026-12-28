@@ -24,6 +24,7 @@ The Python tools are installed from `.github/lint-requirements.txt`, which pins 
 
 - **yamllint** on every tracked YAML file, with the rules in `.yamllint.yml`. A warning fails the job.
 - **actionlint** on the workflows, without its ShellCheck and pyflakes passes.
+- **ShellCheck** on the shell scripts inside the workflows' `run:` steps (`.github/scripts/check-workflow-shell.py`), at its warning level.
 - **zizmor** on the workflows, offline. An accepted finding carries a `zizmor: ignore` comment with its reason.
 - **Ruff** (`ruff check` and `ruff format --check`) on `.github/scripts`, with the rules in `.ruff.toml`.
 - **mypy** in strict mode on `.github/scripts`, configured in `.mypy.ini`.
@@ -37,6 +38,7 @@ The Python tools are installed from `.github/lint-requirements.txt`, which pins 
 2. Fix the reported file, or run the same check locally:
    - `yamllint --strict -c .yamllint.yml <file>`
    - `actionlint -shellcheck= -pyflakes= .github/workflows/*.yml`
+   - `python .github/scripts/check-workflow-shell.py`
    - `zizmor --offline .github/workflows`
    - `ruff check .github/scripts` and `ruff format --check .github/scripts`
    - `mypy`

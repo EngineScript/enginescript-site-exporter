@@ -130,6 +130,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 Released entries describe their historical versions, including earlier tool results and security claims. They are not guarantees about the current build; see the current installation instructions and FAQs for supported behavior.
 
+= Unreleased =
+* **Accessibility**: Voice control software can use the "Download Export File" and "Delete Export File" buttons by the text they show; before, their hidden names did not contain it
+
 = 2.2.0 =
 * **Feature**: The export runs in the background, in a WP-CLI process of its own, so the web server's and PHP's request time limits no longer stop the export of a large site. The page shows the current step and reloads when the export has ended; it can be closed in the meantime
 * **Change**: A finished export is deleted 2 hours after its creation, no longer after 5 minutes, so that there is time to notice and download it

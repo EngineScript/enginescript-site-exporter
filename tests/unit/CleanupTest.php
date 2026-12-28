@@ -113,6 +113,26 @@ final class CleanupTest extends SseTestCase {
 		$this->assertFalse( wp_next_scheduled( 'sse_delete_export_file', array( '/tmp/a.zip' ) ) );
 	}
 
+	public function test_a_linked_export_directory_is_never_removed(): void {
+		$own = $this->private_directory( array(), 90000 );
+		$this->assertTrue( esse_is_stale_export_directory_entry( array( 'type' => 'd' ), basename( $own ), $own, '', time() - 86400, $GLOBALS['wp_filesystem'] ) );
+
+		// Not every Windows account can create a symbolic link.
+		if ( 'Windows' === PHP_OS_FAMILY ) {
+			return;
+		}
+
+		$target = $this->make_temporary_directory();
+		$link   = $this->base . '/' . esse_generate_private_export_directory_name();
+		symlink( $target, $link );
+		touch( $target, time() - 90000 );
+
+		$this->assertFalse( esse_is_stale_export_directory_entry( array( 'type' => 'd' ), basename( $link ), $link, '', time() - 86400, $GLOBALS['wp_filesystem'] ) );
+		esse_delete_empty_private_export_directory( $link, $this->base );
+		$this->assertTrue( is_link( $link ) );
+		$this->assertDirectoryExists( $target );
+	}
+
 	public function test_events_that_others_scheduled_during_an_export_are_kept(): void {
 		// The export's process read the events when it started; then a request added one.
 		$GLOBALS['sse_test']['cron_copy'] = array();

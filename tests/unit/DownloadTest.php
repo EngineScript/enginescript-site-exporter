@@ -88,6 +88,7 @@ final class DownloadTest extends SseTestCase {
 
 		$GLOBALS['sse_test']['valid_nonce'] = false;
 		$this->assertSame( 403, $this->expect_die( 'esse_handle_secure_download' )->status );
+		$this->assertSame( 'sse_secure_download_' . self::ARCHIVE . '_' . $this->directory_name, $GLOBALS['sse_test']['nonce_action'] );
 
 		$GLOBALS['sse_test']['valid_nonce']  = true;
 		$GLOBALS['sse_test']['capabilities'] = array();
@@ -243,12 +244,21 @@ final class DownloadTest extends SseTestCase {
 			'file'       => self::ARCHIVE,
 			'export_dir' => $this->directory_name,
 		);
+		$path = esse_validate_export_file_path( self::ARCHIVE, $this->directory_name )['filepath'];
+		esse_schedule_export_cleanup( $path );
 
 		$redirect = $this->expect_die( 'esse_handle_export_deletion' );
 
 		$this->assertSame( 302, $redirect->status );
 		$this->assertFileDoesNotExist( $this->archive_path() );
-		$this->assertStringContainsString( 'Export file successfully deleted.', $this->stored_log() . serialize( $GLOBALS['sse_test']['transients'] ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Searching the stored notice.
+		$this->assertFalse( wp_next_scheduled( 'sse_delete_export_file', array( $path ) ), 'The scheduled deletion goes with the file.' );
+		$this->assertSame(
+			array(
+				'type'    => 'success',
+				'message' => 'Export file successfully deleted.',
+			),
+			get_transient( esse_get_exporter_notice_key() )
+		);
 		$this->assertStringContainsString( 'Export deleted: ' . self::ARCHIVE, $this->stored_log() );
 	}
 
@@ -263,7 +273,41 @@ final class DownloadTest extends SseTestCase {
 
 		$this->assertSame( 302, $redirect->status );
 		$this->assertFileExists( $this->archive_path() );
-		$this->assertStringContainsString( 'Could not delete the export file.', serialize( $GLOBALS['sse_test']['transients'] ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Searching the stored notice.
+		$this->assertSame(
+			array(
+				'type'    => 'error',
+				'message' => 'Could not delete the export file.',
+			),
+			get_transient( esse_get_exporter_notice_key() )
+		);
+	}
+
+	public function test_a_link_to_an_archive_is_not_served(): void {
+		$this->assertSame( esse_normalize_realpath( $this->archive_path() ), esse_validate_file_output_security( $this->archive_path() ) );
+
+		// Not every Windows account can create a symbolic link.
+		if ( 'Windows' === PHP_OS_FAMILY ) {
+			return;
+		}
+
+		$link = dirname( $this->archive_path() ) . '/example.com_enginescript_site_export_20250102_120000.zip';
+		symlink( $this->archive_path(), $link );
+
+		$refusal = esse_validate_file_output_security( $link );
+		$this->assertInstanceOf( WP_Error::class, $refusal );
+		$this->assertSame( 'invalid_download_path', $refusal->get_error_code() );
+	}
+
+	public function test_deletion_request_needs_a_valid_nonce_for_that_file(): void {
+		$_POST                              = array(
+			'file'       => self::ARCHIVE,
+			'export_dir' => $this->directory_name,
+		);
+		$GLOBALS['sse_test']['valid_nonce'] = false;
+
+		$this->assertSame( 403, $this->expect_die( 'esse_handle_export_deletion' )->status );
+		$this->assertSame( 'sse_delete_export_' . self::ARCHIVE . '_' . $this->directory_name, $GLOBALS['sse_test']['nonce_action'] );
+		$this->assertFileExists( $this->archive_path() );
 	}
 
 	public function test_deletion_request_checks_names_capability_and_file(): void {

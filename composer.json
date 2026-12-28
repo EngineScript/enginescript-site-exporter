@@ -32,7 +32,8 @@
     "automattic/vipwpcs": "^3.0.1",
     "z4kn4fein/php-semver": "^3.0",
     "rector/rector": "^2.6",
-    "slevomat/coding-standard": "^8.22.1"
+    "slevomat/coding-standard": "^8.22.1",
+    "infection/infection": "^0.35.16"
   },
   "suggest": {
     "ext-posix": "Database exports need it to stop the WP-CLI process group; without it they are refused. Not a require because Windows PHP has no POSIX extension"
@@ -46,6 +47,14 @@
     "phpstan": "phpstan analyze --memory-limit=1G",
     "rector": "rector process --dry-run --no-progress-bar",
     "test": "phpunit --configuration phpunit.xml --testsuite unit --fail-on-empty-test-suite",
+    "mutation": [
+      "Composer\\Config::disableProcessTimeout",
+      "python .github/scripts/run-mutation-tests.py"
+    ],
+    "mutation:changed": [
+      "Composer\\Config::disableProcessTimeout",
+      "python .github/scripts/run-mutation-tests.py --changed"
+    ],
     "make-pot": [
       "wp i18n make-pot . languages/enginescript-site-exporter.pot --slug=enginescript-site-exporter --domain=enginescript-site-exporter --include=enginescript-site-exporter.php,includes,js --headers={\\\"Report-Msgid-Bugs-To\\\":\\\"https://github.com/EngineScript/enginescript-site-exporter/issues\\\"}",
       "git diff --quiet --ignore-matching-lines=POT-Creation-Date: -- languages/enginescript-site-exporter.pot && git checkout -- languages/enginescript-site-exporter.pot || exit 0"
@@ -62,7 +71,8 @@
   },
   "config": {
     "allow-plugins": {
-      "dealerdirect/phpcodesniffer-composer-installer": true
+      "dealerdirect/phpcodesniffer-composer-installer": true,
+      "infection/extension-installer": false
     },
     "platform": {
       "php": "8.3.16"

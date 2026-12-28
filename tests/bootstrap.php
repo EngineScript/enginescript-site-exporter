@@ -358,6 +358,7 @@ function sse_test_reset(): void {
 		'ssl'             => true,
 		'temp_dir'        => '/tmp/',
 		'valid_nonce'     => true,
+		'nonce_action'    => '',
 		'page_hook'       => 'tools_page_enginescript-site-exporter',
 		'events'          => array(),
 		'recurring_event' => array(),
@@ -835,12 +836,15 @@ function wp_safe_redirect( $location ) {
 }
 
 /**
- * Check the request's nonce; a failed check ends the request with status 403.
+ * Check the request's nonce; a failed check ends the request with status 403. The action it was
+ * checked for is kept, so a test can compare it with the action the form or link was made for.
  *
+ * @param string $action Action the nonce is for.
  * @return int
  * @throws Sse_Test_Die_Exception When the test marked the nonce as invalid.
  */
-function check_admin_referer() {
+function check_admin_referer( $action ) {
+	$GLOBALS['sse_test']['nonce_action'] = $action;
 	if ( ! $GLOBALS['sse_test']['valid_nonce'] ) {
 		throw new Sse_Test_Die_Exception( 'The link you followed has expired.', 403 );
 	}

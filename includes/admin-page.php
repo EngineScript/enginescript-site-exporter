@@ -325,10 +325,11 @@ function esse_render_export_archive_actions( string $filename, string $export_di
 		'sse_secure_download_' . $filename . '_' . $export_dir_name
 	);
 	$delete_nonce = esse_normalize_string_value( wp_create_nonce( 'sse_delete_export_' . $filename . '_' . $export_dir_name ) );
+	// Each label starts with the button's own text, so that voice control finds the button by what it shows.
 	/* translators: %s: archive file name */
-	$download_label = sprintf( __( 'Download %s', 'enginescript-site-exporter' ), $filename );
+	$download_label = sprintf( __( 'Download Export File: %s', 'enginescript-site-exporter' ), $filename );
 	/* translators: %s: archive file name */
-	$delete_label = sprintf( __( 'Delete %s', 'enginescript-site-exporter' ), $filename );
+	$delete_label = sprintf( __( 'Delete Export File: %s', 'enginescript-site-exporter' ), $filename );
 	?>
 	<div class="sse-archive-actions">
 		<a href="<?php echo esc_url( $download_url ); ?>" class="button" aria-label="<?php echo esc_attr( $download_label ); ?>">

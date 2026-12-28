@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-27T07:43:55+00:00\n"
+"POT-Creation-Date: 2026-12-27T12:34:42+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: enginescript-site-exporter\n"
@@ -102,183 +102,183 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: archive file name
-#: includes/admin-page.php:329
+#: includes/admin-page.php:330
 #, php-format
-msgid "Download %s"
+msgid "Download Export File: %s"
 msgstr ""
 
 #. translators: %s: archive file name
-#: includes/admin-page.php:331
+#: includes/admin-page.php:332
 #, php-format
-msgid "Delete %s"
+msgid "Delete Export File: %s"
 msgstr ""
 
-#: includes/admin-page.php:335
+#: includes/admin-page.php:336
 msgid "Download Export File"
 msgstr ""
 
-#: includes/admin-page.php:341
+#: includes/admin-page.php:342
 msgid "Are you sure you want to delete this export file?"
 msgstr ""
 
-#: includes/admin-page.php:348
+#: includes/admin-page.php:349
 msgid "Delete Export File"
 msgstr ""
 
-#: includes/admin-page.php:364
+#: includes/admin-page.php:365
 msgid "Available exports"
 msgstr ""
 
-#: includes/admin-page.php:366
+#: includes/admin-page.php:367
 msgid "No exports are available. A finished export is listed here until it is deleted."
 msgstr ""
 
-#: includes/admin-page.php:369
+#: includes/admin-page.php:370
 msgid "Exports that can be downloaded or deleted"
 msgstr ""
 
-#: includes/admin-page.php:372
+#: includes/admin-page.php:373
 msgid "File"
 msgstr ""
 
-#: includes/admin-page.php:373
+#: includes/admin-page.php:374
 msgid "Size"
 msgstr ""
 
-#: includes/admin-page.php:374
+#: includes/admin-page.php:375
 msgid "Created"
 msgstr ""
 
-#: includes/admin-page.php:375
+#: includes/admin-page.php:376
 msgid "Actions"
 msgstr ""
 
-#: includes/admin-page.php:402
+#: includes/admin-page.php:403
 msgid "System"
 msgstr ""
 
 #. translators: %d: user ID
-#: includes/admin-page.php:411
+#: includes/admin-page.php:412
 #, php-format
 msgid "User %d (no longer exists)"
 msgstr ""
 
-#: includes/admin-page.php:423
+#: includes/admin-page.php:424
 msgid "Activity"
 msgstr ""
 
-#: includes/admin-page.php:424
+#: includes/admin-page.php:425
 msgid "Error"
 msgstr ""
 
-#: includes/admin-page.php:425
+#: includes/admin-page.php:426
 msgid "Security"
 msgstr ""
 
-#: includes/admin-page.php:440
+#: includes/admin-page.php:441
 msgid "Recent activity"
 msgstr ""
 
-#: includes/admin-page.php:441
+#: includes/admin-page.php:442
 msgid "Up to 20 exports, downloads, deletions, errors, and security events from the last seven days, newest first."
 msgstr ""
 
-#: includes/admin-page.php:443
+#: includes/admin-page.php:444
 msgid "No activity has been recorded."
 msgstr ""
 
-#: includes/admin-page.php:446
+#: includes/admin-page.php:447
 msgid "Recent exporter activity"
 msgstr ""
 
-#: includes/admin-page.php:449
+#: includes/admin-page.php:450
 msgid "Time"
 msgstr ""
 
-#: includes/admin-page.php:450
+#: includes/admin-page.php:451
 msgid "User"
 msgstr ""
 
-#: includes/admin-page.php:451
+#: includes/admin-page.php:452
 msgid "Type"
 msgstr ""
 
-#: includes/admin-page.php:452
+#: includes/admin-page.php:453
 msgid "Details"
 msgstr ""
 
-#: includes/admin-page.php:481
+#: includes/admin-page.php:482
 msgid "This page is not served over HTTPS. A downloaded export travels unencrypted, and it contains the whole database and wp-config.php."
 msgstr ""
 
-#: includes/admin-page.php:503
+#: includes/admin-page.php:504
 msgid "You can still create the export, and it remains a complete backup. Importing it with EngineScript will stop until this is corrected."
 msgstr ""
 
-#: includes/admin-page.php:551
+#: includes/admin-page.php:552
 msgid "The export runs in the background on the server, so you can leave this page and come back later. This page reloads when the export has ended."
 msgstr ""
 
-#: includes/admin-page.php:563
+#: includes/admin-page.php:564
 msgid "You do not have permission to view this page."
 msgstr ""
 
-#: includes/admin-page.php:583
+#: includes/admin-page.php:584
 msgid "Create an export"
 msgstr ""
 
-#: includes/admin-page.php:590
+#: includes/admin-page.php:591
 msgid "Click the button below to generate an EngineScript-compatible site archive containing your WordPress files and the database."
 msgstr ""
 
-#: includes/admin-page.php:591
+#: includes/admin-page.php:592
 msgid "Warning:"
 msgstr ""
 
-#: includes/admin-page.php:591
+#: includes/admin-page.php:592
 msgid "This can take a long time and consume significant server resources, especially on large sites. Ensure your server has sufficient disk space."
 msgstr ""
 
 #. translators: %s: directory path.
-#: includes/admin-page.php:597
+#: includes/admin-page.php:598
 #, php-format
 msgid "Exports are stored in this private server directory: %s"
 msgstr ""
 
-#: includes/admin-page.php:606
+#: includes/admin-page.php:607
 msgid "The export is starting."
 msgstr ""
 
-#: includes/admin-page.php:615
+#: includes/admin-page.php:616
 msgid "Maximum File Size"
 msgstr ""
 
-#: includes/admin-page.php:624
+#: includes/admin-page.php:625
 msgid "Files larger than this size are excluded. \"No per-file limit\" removes this size filter, but other exclusions and overall export limits still apply."
 msgstr ""
 
-#: includes/admin-page.php:631
+#: includes/admin-page.php:632
 msgid "Export Site"
 msgstr ""
 
-#: includes/admin-page.php:638
+#: includes/admin-page.php:639
 msgid "This plugin is part of the EngineScript project."
 msgstr ""
 
-#: includes/admin-page.php:640
+#: includes/admin-page.php:641
 msgid "Visit the EngineScript GitHub page"
 msgstr ""
 
-#: includes/admin-page.php:641
+#: includes/admin-page.php:642
 msgid "(opens in a new tab)"
 msgstr ""
 
-#: includes/admin-page.php:645
+#: includes/admin-page.php:646
 msgid "Security Notice:"
 msgstr ""
 
 #. translators: %s: duration, for example "2 hours".
-#: includes/admin-page.php:649
+#: includes/admin-page.php:650
 #, php-format
 msgid "An export contains the whole site: its files and its database, including password hashes and wp-config.php. Only administrators who can open this page can create or download one. Each export is scheduled for deletion %s after it is created. Deletion can be delayed if WordPress cron does not run, so download the export promptly and delete it when you are finished."
 msgstr ""

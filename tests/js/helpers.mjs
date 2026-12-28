@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { JSDOM, VirtualConsole } from 'jsdom';
+import { originalFile, shareMutant } from './mutation.mjs';
 
 const renderScript = fileURLToPath( new URL( './render-admin-page.php', import.meta.url ) );
 
@@ -21,8 +22,11 @@ export const page = JSON.parse(
 /** Location of the script under test. */
 const sourceUrl = new URL( '../../js/admin.js', import.meta.url );
 
-/** The script under test. */
-export const source = readFileSync( sourceUrl, 'utf8' );
+/** The script under test, as the repository has it. */
+export const source = readFileSync( originalFile( sourceUrl ), 'utf8' );
+
+/** The script the pages run: the same text, except when Stryker has changed it. */
+const runnable = readFileSync( sourceUrl, 'utf8' );
 
 /**
  * Load the exporter page and run the admin script in it.
@@ -81,7 +85,8 @@ export async function loadPage( { archives = 0, confirmResult = true, html = nul
 	} );
 
 	// The file URL as its name lets coverage tools find the script, which is not imported but run here.
-	new vm.Script( source, { filename: sourceUrl.href } ).runInContext( dom.getInternalVMContext() );
+	shareMutant( window );
+	new vm.Script( runnable, { filename: sourceUrl.href } ).runInContext( dom.getInternalVMContext() );
 
 	const exportForm = document.querySelector( '.sse-export-form' );
 

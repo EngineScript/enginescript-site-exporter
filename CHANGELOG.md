@@ -4,6 +4,12 @@ Released sections describe their historical versions, including earlier tool
 results and security claims. They are not guarantees about the current build;
 see the current README and Security Policy for supported behavior and guidance.
 
+## Unreleased
+
+### Accessibility
+
+- **Button Names for Voice Control**: The "Download Export File" and "Delete Export File" buttons can now be used by voice control software, by saying the text they show. Before, their hidden names were "Download" or "Delete" and the file name, which does not contain that text.
+
 ## 2.2.0 - December 27, 2026
 
 ### Features
