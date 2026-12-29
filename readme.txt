@@ -131,6 +131,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 Released entries describe their historical versions, including earlier tool results and security claims. They are not guarantees about the current build; see the current installation instructions and FAQs for supported behavior.
 
 = Unreleased =
+* **Change**: The question before an export is deleted names the file
+* **Change**: A spinner shows that the page is following a running export
+* **Change**: The security notice stands above the "Export Site" button and in the list of exports, no longer in one red paragraph at the bottom of the page
 * **Fix**: When your login expires while an export runs, the page says so and asks you to reload it; before, it kept saying that an export is running
 * **Fix**: The lists of exports and of recent activity fit a phone's screen; before, the page was wider than the screen and the buttons were outside it
 

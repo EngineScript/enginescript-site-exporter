@@ -6,6 +6,12 @@ see the current README and Security Policy for supported behavior and guidance.
 
 ## Unreleased
 
+### Changes
+
+- **Question Before Deleting**: The question before an export is deleted now names the file, so with several exports in the list you can see which one it is about.
+- **Running Export**: WordPress's spinner now turns beside the state of a running export, so you can see that the page is still following it. It stops when your login has expired.
+- **Security Notice**: What an export contains now stands above the "Export Site" button, and when an export is deleted now stands in the list of exports. Before, both were in one long red paragraph at the bottom of the page.
+
 ### Fixes
 
 - **Expired Login During an Export**: When your login expires while an export runs, the page now says so and asks you to reload it. Before, it kept saying "An export is running", also long after the export had ended.

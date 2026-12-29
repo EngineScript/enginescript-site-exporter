@@ -96,6 +96,7 @@
 			// The login or the page's nonce has expired: only a new page load can help.
 			if ( response.status === 400 || response.status === 403 ) {
 				showExportStatus( panel, panel.dataset.sseExpiredText );
+				panel.querySelector( '.spinner' )?.classList.remove( 'is-active' );
 				return;
 			}
 

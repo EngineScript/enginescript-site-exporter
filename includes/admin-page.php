@@ -330,6 +330,8 @@ function esse_render_export_archive_actions( string $filename, string $export_di
 	$download_label = sprintf( __( 'Download Export File: %s', 'enginescript-site-exporter' ), $filename );
 	/* translators: %s: archive file name */
 	$delete_label = sprintf( __( 'Delete Export File: %s', 'enginescript-site-exporter' ), $filename );
+	/* translators: %s: archive file name */
+	$delete_question = sprintf( __( 'Are you sure you want to delete the export file %s?', 'enginescript-site-exporter' ), $filename );
 	?>
 	<div class="sse-archive-actions">
 		<a href="<?php echo esc_url( $download_url ); ?>" class="button" aria-label="<?php echo esc_attr( $download_label ); ?>">
@@ -339,7 +341,7 @@ function esse_render_export_archive_actions( string $filename, string $export_di
 			method="post"
 			action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
 			class="sse-confirm-delete"
-			data-sse-confirm-message="<?php esc_attr_e( 'Are you sure you want to delete this export file?', 'enginescript-site-exporter' ); ?>"
+			data-sse-confirm-message="<?php echo esc_attr( $delete_question ); ?>"
 		>
 			<input type="hidden" name="action" value="sse_delete_export">
 			<input type="hidden" name="file" value="<?php echo esc_attr( $filename ); ?>">
@@ -388,6 +390,15 @@ function esse_render_export_archive_list(): void {
 			</tbody>
 		</table>
 	<?php endif; ?>
+	<p>
+		<?php
+		printf(
+			// translators: %s: duration, for example "2 hours".
+			esc_html__( 'Each export is scheduled for deletion %s after it is created. Deletion can be delayed if WordPress cron does not run, so download the export promptly and delete it when you are finished.', 'enginescript-site-exporter' ),
+			esc_html( human_time_diff( 0, ESSE_EXPORT_RETENTION_SECONDS ) )
+		);
+		?>
+	</p>
 	<?php
 }
 
@@ -553,7 +564,10 @@ function esse_render_running_export( array $export ): void {
 		data-sse-status-url="<?php echo esc_url( $status_url ); ?>"
 		data-sse-expired-text="<?php esc_attr_e( 'Your login has expired, so this page no longer follows the export. The export continues on the server. Reload this page to see its result.', 'enginescript-site-exporter' ); ?>"
 	>
-		<p class="sse-export-status" role="status"><?php echo esc_html( esse_get_running_export_message( $export ) ); ?></p>
+		<div class="sse-export-state">
+			<span class="spinner is-active"></span>
+			<p class="sse-export-status" role="status"><?php echo esc_html( esse_get_running_export_message( $export ) ); ?></p>
+		</div>
 		<p><?php esc_html_e( 'The export runs in the background on the server, so you can leave this page and come back later. This page reloads when the export has ended.', 'enginescript-site-exporter' ); ?></p>
 	</div>
 	<?php
@@ -595,6 +609,7 @@ function esse_exporter_page_html(): void {
 		<?php else : ?>
 		<p><?php esc_html_e( 'Click the button below to generate an EngineScript-compatible site archive containing your WordPress files and the database.', 'enginescript-site-exporter' ); ?></p>
 		<p><strong><?php esc_html_e( 'Warning:', 'enginescript-site-exporter' ); ?></strong> <?php esc_html_e( 'This can take a long time and consume significant server resources, especially on large sites. Ensure your server has sufficient disk space.', 'enginescript-site-exporter' ); ?></p>
+		<p><strong><?php esc_html_e( 'Security Notice:', 'enginescript-site-exporter' ); ?></strong> <?php esc_html_e( 'An export contains the whole site: its files and its database, including password hashes and wp-config.php. Only administrators who can open this page can create or download one.', 'enginescript-site-exporter' ); ?></p>
 		<p class="sse-section-spacing">
 			<?php
 			// printf is standard in WordPress for translatable strings with placeholders. All variables are escaped.
@@ -646,16 +661,6 @@ function esse_exporter_page_html(): void {
 				<?php esc_html_e( 'Visit the EngineScript GitHub page', 'enginescript-site-exporter' ); ?>
 				<span class="screen-reader-text"><?php esc_html_e( '(opens in a new tab)', 'enginescript-site-exporter' ); ?></span>
 			</a>
-		</p>
-		<p class="sse-warning-text">
-			<?php esc_html_e( 'Security Notice:', 'enginescript-site-exporter' ); ?>
-			<?php
-			printf(
-				// translators: %s: duration, for example "2 hours".
-				esc_html__( 'An export contains the whole site: its files and its database, including password hashes and wp-config.php. Only administrators who can open this page can create or download one. Each export is scheduled for deletion %s after it is created. Deletion can be delayed if WordPress cron does not run, so download the export promptly and delete it when you are finished.', 'enginescript-site-exporter' ),
-				esc_html( human_time_diff( 0, ESSE_EXPORT_RETENTION_SECONDS ) )
-			);
-			?>
 		</p>
 	</div>
 	<?php
