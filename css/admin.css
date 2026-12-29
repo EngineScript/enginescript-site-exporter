@@ -17,20 +17,6 @@
 	margin-bottom: 20px;
 }
 
-/* Warning and security notice text. */
-.sse-warning-text {
-	color: #b32d2e;
-	font-weight: 700;
-}
-
-@media (forced-colors: active) {
-
-	.sse-warning-text {
-		color: CanvasText;
-		forced-color-adjust: auto;
-	}
-}
-
 /* Download and delete controls of one archive stay on one line where space allows. */
 .sse-archive-actions {
 	align-items: center;
@@ -94,4 +80,23 @@
 	font-weight: 600;
 	margin: 0 0 15px;
 	min-height: 1.5em;
+}
+
+/* WordPress's own spinner before the state of a running export, at the height of the first line. */
+.sse-export-state {
+	display: flex;
+	gap: 8px;
+}
+
+.sse-export-state .spinner {
+	flex-shrink: 0;
+	float: none;
+	margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.sse-export-state .spinner {
+		display: none;
+	}
 }

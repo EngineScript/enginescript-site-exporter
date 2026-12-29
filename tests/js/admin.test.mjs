@@ -208,11 +208,17 @@ function panelText() {
 	return view.document.querySelector( '.sse-export-status' ).textContent;
 }
 
+/** @return {boolean} Whether WordPress's spinner turns beside the state. */
+function spinnerTurns() {
+	return view.document.querySelector( '.sse-export-progress .spinner' ).classList.contains( 'is-active' );
+}
+
 test( 'a running export shows its new step and asks again', async () => {
 	const requests = await pollOnce( () => answer( { running: true, message: '<b>next step</b>' } ) );
 
 	assert.deepEqual( requests, [ view.document.querySelector( '.sse-export-progress' ).dataset.sseStatusUrl ] );
 	assert.equal( panelText(), '<b>next step</b>', 'The text is shown as text.' );
+	assert.equal( spinnerTurns(), true );
 	assert.equal( view.timers.length, 2 );
 	assert.equal( view.timers[ 1 ].delay, 5000 );
 	assert.deepEqual( view.errors, [] );
@@ -242,6 +248,7 @@ test( 'a refused status request says that the login has expired, and is not repe
 		await pollOnce( () => answer( null, status ) );
 
 		assert.match( panelText(), /^Your login has expired.*Reload this page/ );
+		assert.equal( spinnerTurns(), false, 'The page follows the export no longer.' );
 		assert.equal( view.timers.length, 1 );
 		assert.deepEqual( view.errors, [] );
 	}
@@ -285,7 +292,7 @@ test( 'deleting asks first, with the text PHP provides, and is sent when confirm
 
 	const event = submit( view, view.deleteForms[ 0 ] );
 
-	assert.deepEqual( view.confirmations, [ 'Are you sure you want to delete this export file?' ] );
+	assert.deepEqual( view.confirmations, [ 'Are you sure you want to delete the export file example.test_enginescript_site_export_20260101_120000.zip?' ] );
 	assert.equal( event.defaultPrevented, false );
 } );
 

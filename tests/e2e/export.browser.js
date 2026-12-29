@@ -99,6 +99,7 @@ async function expiredLogin( page ) {
 	const running = await status.innerText();
 	await other.waitForFunction( ( before ) => document.querySelector( '.sse-export-status' ).textContent.trim() !== before, running.trim(), { timeout: 20000 } );
 	const expired = await status.innerText();
+	check( 'the spinner beside it has stopped', await other.locator( '.sse-export-progress .spinner' ).isHidden() );
 	check( 'a page whose login has expired says so, in place of "running"', expired.includes( 'Your login has expired' ) && expired.includes( 'Reload this page' ), { running, expired } );
 	await context.close();
 }
@@ -122,6 +123,7 @@ async function exportSite( page, limit, during = () => undefined ) {
 	if ( await progress.count() > 0 ) {
 		const origin = await page.evaluate( () => performance.timeOrigin );
 		check( `limit ${ limit }: a running export shows its state in place of the form`, await page.locator( '.sse-export-form' ).count() === 0 && ( await progress.innerText() ).length > 40 );
+		check( `limit ${ limit }: a spinner shows that it is alive`, await progress.locator( '.spinner' ).isVisible() );
 		const [ first ] = await Promise.allSettled( [ during( page ), waitForNewPage( page, origin ) ] );
 		check( `limit ${ limit }: nothing went wrong beside the export`, first.status === 'fulfilled', String( first.reason ) );
 	}
@@ -173,9 +175,26 @@ async function limitedExport( page ) {
 	);
 	await axe( page, 'the screen with a finished export' );
 
+	// 49 GB on one line: a long file name beside it leaves the size a narrow column.
+	const lines = await page.locator( '.sse-archive-size' ).evaluate( ( cell ) => {
+		cell.textContent = '49 GB';
+		cell.closest( 'tr' ).querySelector( 'code' ).append( '-long-name'.repeat( 30 ) );
+		const text = document.createRange();
+		text.selectNodeContents( cell );
+		return text.getClientRects().length;
+	} );
+	check( 'a size stays on one line', lines === 1, lines );
+	await page.goto( SCREEN );
+
 	const remove = page.locator( '.sse-confirm-delete button' );
-	page.once( 'dialog', ( dialog ) => dialog.dismiss() );
+	const filename = await page.locator( '.sse-archive-table tbody code' ).innerText();
+	let question = '';
+	page.once( 'dialog', ( dialog ) => {
+		question = dialog.message();
+		return dialog.dismiss();
+	} );
 	await remove.click();
+	check( 'the question before a deletion names the file', filename.endsWith( '.zip' ) && question.includes( filename ), question );
 	await page.goto( SCREEN );
 	check( 'refusing the question keeps the export', await remove.count() === 1 );
 	page.once( 'dialog', ( dialog ) => dialog.accept() );
