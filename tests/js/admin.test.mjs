@@ -48,7 +48,7 @@ test( 'every data attribute the script reads is printed by PHP', async () => {
 	const written = new Set( Array.from( source.matchAll( /\bdataset\.(sse[A-Za-z]+)\s*=[^=]/g ), ( match ) => match[ 1 ] ) );
 	const read = [ ...used ].filter( ( key ) => ! written.has( key ) );
 
-	assert.deepEqual( read.sort(), [ 'sseBusyText', 'sseConfirmMessage', 'sseStatusUrl' ], 'The attributes the script reads and does not set itself.' );
+	assert.deepEqual( read.sort(), [ 'sseBusyText', 'sseConfirmMessage', 'sseExpiredText', 'sseStatusUrl' ], 'The attributes the script reads and does not set itself.' );
 
 	view = await loadPage( { archives: 1 } );
 
@@ -236,11 +236,42 @@ test( 'a failed status request changes nothing and is repeated', async () => {
 	assert.deepEqual( view.errors, [] );
 } );
 
-test( 'a refused status request stops the requests', async () => {
-	await pollOnce( () => answer( null, 403 ) );
+test( 'a refused status request says that the login has expired, and is not repeated', async () => {
+	// WordPress answers 400 without a login, and 403 when the page's nonce has expired.
+	for ( const status of [ 400, 403 ] ) {
+		await pollOnce( () => answer( null, status ) );
+
+		assert.match( panelText(), /^Your login has expired.*Reload this page/ );
+		assert.equal( view.timers.length, 1 );
+		assert.deepEqual( view.errors, [] );
+	}
+} );
+
+test( 'a server error is not taken for an expired login, and the request is repeated', async () => {
+	await pollOnce( () => answer( null, 500 ) );
 
 	assert.match( panelText(), /archiving the files/ );
-	assert.equal( view.timers.length, 1 );
+	assert.equal( view.timers.length, 2 );
+} );
+
+test( 'the same state is not written again, so that it is not announced again', async () => {
+	let writes = 0;
+
+	await pollOnce( () => {
+		const text = view.document.querySelector( '.sse-export-status' );
+		const message = text.textContent;
+
+		new view.window.MutationObserver( () => {
+			writes++;
+		} ).observe( text, { childList: true, characterData: true, subtree: true } );
+		return answer( { running: true, message } );
+	} );
+	await new Promise( ( resolve ) => {
+		setTimeout( resolve, 0 );
+	} );
+
+	assert.equal( writes, 0 );
+	assert.equal( view.timers.length, 2 );
 } );
 
 test( 'a page without a running export asks for nothing', async () => {

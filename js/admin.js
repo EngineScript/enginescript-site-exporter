@@ -74,6 +74,15 @@
 		} );
 	}
 
+	// Show the state of the export. Writing the same text again would make a screen reader repeat it.
+	function showExportStatus( panel, message ) {
+		const text = panel.querySelector( '.sse-export-status' );
+
+		if ( text && message && text.textContent !== message ) {
+			text.textContent = message;
+		}
+	}
+
 	// Ask for the state of the running export until it has ended, then show the result.
 	async function pollExportStatus( panel ) {
 		let status = null;
@@ -86,6 +95,7 @@
 
 			// The login or the page's nonce has expired: only a new page load can help.
 			if ( response.status === 400 || response.status === 403 ) {
+				showExportStatus( panel, panel.dataset.sseExpiredText );
 				return;
 			}
 
@@ -99,12 +109,7 @@
 			return;
 		}
 
-		const text = panel.querySelector( '.sse-export-status' );
-		// Writing the same text again would make a screen reader repeat it.
-		if ( text && status?.message && text.textContent !== status.message ) {
-			text.textContent = status.message;
-		}
-
+		showExportStatus( panel, status?.message );
 		globalThis.setTimeout( pollExportStatus, STATUS_INTERVAL, panel );
 	}
 

@@ -380,9 +380,9 @@ function esse_render_export_archive_list(): void {
 				<?php foreach ( $archives as $archive ) : ?>
 					<tr>
 						<th scope="row"><code><?php echo esc_html( $archive['filename'] ); ?></code></th>
-						<td><?php echo esc_html( esse_normalize_string_value( size_format( $archive['size'] ), $archive['size'] . ' B' ) ); ?></td>
-						<td><?php echo esc_html( esse_normalize_string_value( wp_date( $date_format, $archive['modified'] ) ) ); ?></td>
-						<td><?php esse_render_export_archive_actions( $archive['filename'], $archive['export_dir_name'] ); ?></td>
+						<td class="sse-archive-size" data-colname="<?php esc_attr_e( 'Size', 'enginescript-site-exporter' ); ?>"><?php echo esc_html( esse_normalize_string_value( size_format( $archive['size'] ), $archive['size'] . ' B' ) ); ?></td>
+						<td data-colname="<?php esc_attr_e( 'Created', 'enginescript-site-exporter' ); ?>"><?php echo esc_html( esse_normalize_string_value( wp_date( $date_format, $archive['modified'] ) ) ); ?></td>
+						<td data-colname="<?php esc_attr_e( 'Actions', 'enginescript-site-exporter' ); ?>"><?php esse_render_export_archive_actions( $archive['filename'], $archive['export_dir_name'] ); ?></td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
@@ -456,10 +456,10 @@ function esse_render_activity_records(): void {
 			<tbody>
 				<?php foreach ( $records as $record ) : ?>
 					<tr>
-						<td><?php echo esc_html( esse_normalize_string_value( wp_date( $date_format, $record['time'] ) ) ); ?></td>
-						<td><?php echo esc_html( esse_get_activity_record_user_label( $record['user_id'] ) ); ?></td>
-						<td><?php echo esc_html( esse_get_activity_record_type_label( $record['level'] ) ); ?></td>
-						<td><?php echo esc_html( $record['message'] ); ?></td>
+						<td data-colname="<?php esc_attr_e( 'Time', 'enginescript-site-exporter' ); ?>"><?php echo esc_html( esse_normalize_string_value( wp_date( $date_format, $record['time'] ) ) ); ?></td>
+						<td data-colname="<?php esc_attr_e( 'User', 'enginescript-site-exporter' ); ?>"><?php echo esc_html( esse_get_activity_record_user_label( $record['user_id'] ) ); ?></td>
+						<td data-colname="<?php esc_attr_e( 'Type', 'enginescript-site-exporter' ); ?>"><?php echo esc_html( esse_get_activity_record_type_label( $record['level'] ) ); ?></td>
+						<td data-colname="<?php esc_attr_e( 'Details', 'enginescript-site-exporter' ); ?>"><?php echo esc_html( $record['message'] ); ?></td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
@@ -534,6 +534,7 @@ function esse_render_site_layout_error( string $message ): void {
  * Renders the state of the running export, in place of the export form.
  *
  * The page script asks for the state now and then, and reloads the page when the export has ended.
+ * When the login has expired it gets no answer any more, and shows the text for that instead.
  *
  * @since 2.2.0
  * @param array{started_at:int,step:string} $export Running export.
@@ -547,7 +548,11 @@ function esse_render_running_export( array $export ): void {
 		admin_url( 'admin-ajax.php' )
 	);
 	?>
-	<div class="sse-section-spacing sse-export-progress" data-sse-status-url="<?php echo esc_url( $status_url ); ?>">
+	<div
+		class="sse-section-spacing sse-export-progress"
+		data-sse-status-url="<?php echo esc_url( $status_url ); ?>"
+		data-sse-expired-text="<?php esc_attr_e( 'Your login has expired, so this page no longer follows the export. The export continues on the server. Reload this page to see its result.', 'enginescript-site-exporter' ); ?>"
+	>
 		<p class="sse-export-status" role="status"><?php echo esc_html( esse_get_running_export_message( $export ) ); ?></p>
 		<p><?php esc_html_e( 'The export runs in the background on the server, so you can leave this page and come back later. This page reloads when the export has ended.', 'enginescript-site-exporter' ); ?></p>
 	</div>
