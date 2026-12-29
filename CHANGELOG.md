@@ -4,6 +4,13 @@ Released sections describe their historical versions, including earlier tool
 results and security claims. They are not guarantees about the current build;
 see the current README and Security Policy for supported behavior and guidance.
 
+## Unreleased
+
+### Fixes
+
+- **Expired Login During an Export**: When your login expires while an export runs, the page now says so and asks you to reload it. Before, it kept saying "An export is running", also long after the export had ended.
+- **Narrow Screens**: The lists of exports and of recent activity now fit a phone's screen: each value gets a line of its own with the name of its column, and long file names wrap. Before, the page was more than twice as wide as a phone's screen, and the buttons were outside it.
+
 ## 2.2.1 - December 27, 2026
 
 ### Accessibility

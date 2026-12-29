@@ -86,13 +86,32 @@ function databaseDifferences( expected, actual ) {
 }
 
 /**
+ * Follow the running export in a second session, and end that session's login.
+ *
+ * @param {import('@playwright/test').Page} page The screen with the running export.
+ */
+async function expiredLogin( page ) {
+	const context = await page.context().browser().newContext( { storageState: await page.context().storageState() } );
+	const other = await context.newPage();
+	await other.goto( SCREEN );
+	await context.clearCookies();
+	const status = other.locator( '.sse-export-progress .sse-export-status' );
+	const running = await status.innerText();
+	await other.waitForFunction( ( before ) => document.querySelector( '.sse-export-status' ).textContent.trim() !== before, running.trim(), { timeout: 20000 } );
+	const expired = await status.innerText();
+	check( 'a page whose login has expired says so, in place of "running"', expired.includes( 'Your login has expired' ) && expired.includes( 'Reload this page' ), { running, expired } );
+	await context.close();
+}
+
+/**
  * Submit the export form and wait until the finished export is shown.
  *
- * @param {import('@playwright/test').Page} page  The exporter's screen.
- * @param {string}                          limit Value of the file size field.
+ * @param {import('@playwright/test').Page}                               page     The exporter's screen.
+ * @param {string}                                                        limit    Value of the file size field.
+ * @param {function(import('@playwright/test').Page): Promise<void>|void} [during] Called while the export runs.
  * @return {Promise<string>} Text of the success notice, or of whatever notices are shown instead.
  */
-async function exportSite( page, limit ) {
+async function exportSite( page, limit, during = () => undefined ) {
 	await page.goto( SCREEN );
 	await page.locator( '#sse_max_file_size' ).selectOption( limit );
 	await submitForm( page, page.locator( '.sse-export-form [type="submit"]' ) );
@@ -103,9 +122,36 @@ async function exportSite( page, limit ) {
 	if ( await progress.count() > 0 ) {
 		const origin = await page.evaluate( () => performance.timeOrigin );
 		check( `limit ${ limit }: a running export shows its state in place of the form`, await page.locator( '.sse-export-form' ).count() === 0 && ( await progress.innerText() ).length > 40 );
-		await waitForNewPage( page, origin );
+		const [ first ] = await Promise.allSettled( [ during( page ), waitForNewPage( page, origin ) ] );
+		check( `limit ${ limit }: nothing went wrong beside the export`, first.status === 'fulfilled', String( first.reason ) );
 	}
 	return ( await page.locator( '.notice-success, .notice-error' ).allInnerTexts() ).join( '\n' );
+}
+
+/**
+ * Check the lists of exports and of recent activity on a phone's screen: nothing is wider than it, and
+ * every value has the name of its column.
+ *
+ * @param {import('@playwright/test').Page} page The screen with an export.
+ */
+async function narrowScreen( page ) {
+	const size = page.viewportSize();
+	await page.setViewportSize( { width: 320, height: 800 } );
+	const found = await page.evaluate( () => {
+		const screen = document.documentElement.clientWidth;
+		const outside = [ ...document.querySelectorAll( '#wpbody-content .wrap *' ) ].filter( ( element ) => element.checkVisibility() && element.getBoundingClientRect().right > screen + 1 );
+		const tables = [ ...document.querySelectorAll( '.sse-archive-table, .sse-activity-table' ) ].map( ( table ) => ( {
+			// The name of an export is the heading of its row, and stands there without a name of its column.
+			headings: [ ...table.querySelectorAll( 'thead th' ) ].slice( table.querySelectorAll( 'tbody tr:first-child th' ).length ).map( ( heading ) => heading.textContent.trim() ),
+			names: [ ...table.querySelectorAll( 'tbody tr:first-child td' ) ].map( ( cell ) => globalThis.getComputedStyle( cell, '::before' ).content.replaceAll( '"', '' ) ),
+		} ) );
+		return { sideways: document.documentElement.scrollWidth - screen, outside: outside.map( ( element ) => `${ element.tagName } ${ element.className }` ), tables };
+	} );
+	check( 'a narrow screen does not scroll sideways, and nothing is outside it', found.sideways <= 0 && found.outside.length === 0, found );
+	check( 'both lists name the column of each value there', found.tables.length === 2 && found.tables.every( ( { headings, names } ) => headings.length > 2 && headings.join() === names.join() ), found.tables );
+	check( 'the buttons of the export are in reach there', await page.locator( '.sse-archive-actions a' ).isVisible() && await page.locator( '.sse-confirm-delete button' ).isVisible() );
+	await axe( page, 'the lists on a narrow screen' );
+	await page.setViewportSize( size );
 }
 
 /**
@@ -147,12 +193,13 @@ async function limitedExport( page ) {
  * @return {Promise<string>} Path of the downloaded archive.
  */
 async function fullExport( page, browser ) {
-	const notice = await exportSite( page, '0' );
+	const notice = await exportSite( page, '0', expiredLogin );
 	check( 'an export without a limit succeeds', notice.includes( 'Site export successfully created!' ), notice );
 	check( 'the notice no longer names a file over the limit', ! notice.includes( 'size limit' ), notice );
 
 	const link = page.locator( '.sse-archive-actions a' );
 	check( 'one export is listed', await link.count() === 1 );
+	await narrowScreen( page );
 	const url = await link.getAttribute( 'href' );
 
 	const visitor = await browser.newContext();

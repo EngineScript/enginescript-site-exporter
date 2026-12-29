@@ -45,6 +45,50 @@
 	margin-bottom: 20px;
 }
 
+/* A long file name or message wraps inside its column instead of widening the table. */
+.sse-archive-table code,
+.sse-activity-table td {
+	overflow-wrap: anywhere;
+}
+
+/* A file size stays in one piece beside a long file name. */
+.sse-archive-size {
+	white-space: nowrap;
+}
+
+/* On a narrow screen every cell gets a line of its own, with the name of its column before it. */
+@media (width <= 782px) {
+
+	/* Hidden from view only: a screen reader still finds the headings. */
+	.sse-archive-table thead,
+	.sse-activity-table thead {
+		height: 1px;
+		opacity: 0;
+		overflow: hidden;
+		position: absolute;
+		width: 1px;
+	}
+
+	.sse-archive-table tr,
+	.sse-archive-table tbody th,
+	.sse-activity-table tr {
+		display: block;
+	}
+
+	.sse-archive-table td,
+	.sse-activity-table td {
+		display: grid;
+		gap: 8px;
+		grid-template-columns: 6em minmax(0, 1fr);
+	}
+
+	.sse-archive-table td::before,
+	.sse-activity-table td::before {
+		content: attr(data-colname);
+		font-weight: 600;
+	}
+}
+
 /* Status line that announces a running export; it keeps its height so the page does not jump. */
 .sse-export-status {
 	font-weight: 600;

@@ -130,6 +130,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 Released entries describe their historical versions, including earlier tool results and security claims. They are not guarantees about the current build; see the current installation instructions and FAQs for supported behavior.
 
+= Unreleased =
+* **Fix**: When your login expires while an export runs, the page says so and asks you to reload it; before, it kept saying that an export is running
+* **Fix**: The lists of exports and of recent activity fit a phone's screen; before, the page was wider than the screen and the buttons were outside it
+
 = 2.2.1 =
 * **Accessibility**: Voice control software can use the "Download Export File" and "Delete Export File" buttons by the text they show; before, their hidden names did not contain it
 

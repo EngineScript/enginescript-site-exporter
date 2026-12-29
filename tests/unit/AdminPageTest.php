@@ -202,6 +202,33 @@ final class AdminPageTest extends SseTestCase {
 	}
 
 	/**
+	 * An archive is listed with its size, its date, and its controls, and each cell names its column.
+	 *
+	 * @return void
+	 */
+	public function test_an_archive_is_listed(): void {
+		$GLOBALS['wpdb']                 = new wpdb();
+		$GLOBALS['sse_test']['temp_dir'] = $this->make_temporary_directory() . '/';
+		$directory                       = esse_get_export_directory_path() . '/' . self::DIRECTORY;
+		mkdir( $directory, 0700, true );
+		file_put_contents( $directory . '/' . self::ARCHIVE, str_repeat( 'x', 2048 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+		touch( $directory . '/' . self::ARCHIVE, 1767268800 );
+
+		$page  = $this->parse( $this->capture( 'esse_render_export_archive_list' ) );
+		$table = '//table[contains(@class, "sse-archive-table")]';
+
+		$this->assertSame( array( self::ARCHIVE ), $this->texts( $page, $table . '/tbody/tr/th[@scope="row"]' ) );
+		$this->assertSame( '2 KB', $this->texts( $page, $table . '/tbody/tr/td[1]' )[0] );
+		$this->assertStringContainsString( '12:00', $this->texts( $page, $table . '/tbody/tr/td[2]' )[0] );
+		$this->assertSame( 1, $page->query( $table . '/tbody/tr/td[3]//form' )->length );
+		$this->assertSame(
+			array_slice( $this->texts( $page, $table . '/thead/tr/th' ), 1 ),
+			$this->texts( $page, $table . '/tbody/tr/td/@data-colname' ),
+			'Narrow screens show these names instead of the headings.'
+		);
+	}
+
+	/**
 	 * The page shows where exports are stored, and registers the uninstall cleanup.
 	 *
 	 * @return void
@@ -378,6 +405,7 @@ final class AdminPageTest extends SseTestCase {
 		$this->assertSame( array( 'An export is running: archiving the files. It started at 12:00.' ), $this->texts( $page, '//*[@role="status"]' ) );
 		$url = $page->query( '//div[@data-sse-status-url]' )->item( 0 )->getAttribute( 'data-sse-status-url' );
 		$this->assertSame( admin_url( 'admin-ajax.php' ) . '?action=sse_export_status&_ajax_nonce=' . wp_create_nonce( 'sse_export_status' ), $url );
+		$this->assertStringContainsString( 'Your login has expired', $page->evaluate( 'string(//div/@data-sse-expired-text)' ) );
 	}
 
 	/**
@@ -517,6 +545,11 @@ final class AdminPageTest extends SseTestCase {
 		$this->assertSame( array( 'Error', 'Security', 'Activity' ), $this->texts( $page, '//table[contains(@class, "sse-activity-table")]/tbody/tr/td[3]' ) );
 		$this->assertSame( array( 'User 7 (no longer exists)', 'System', 'User 7 (no longer exists)' ), $this->texts( $page, '//table[contains(@class, "sse-activity-table")]/tbody/tr/td[2]' ) );
 		$this->assertSame( 4, $page->query( '//table[contains(@class, "sse-activity-table")]/thead/tr/th[@scope="col"]' )->length );
+		$this->assertSame(
+			$this->texts( $page, '//table[contains(@class, "sse-activity-table")]/thead/tr/th' ),
+			$this->texts( $page, '//table[contains(@class, "sse-activity-table")]/tbody/tr[1]/td/@data-colname' ),
+			'Each cell names its column, which narrow screens show instead of the headings.'
+		);
 	}
 
 	/**
