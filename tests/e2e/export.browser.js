@@ -143,7 +143,7 @@ async function narrowScreen( page ) {
 		const tables = [ ...document.querySelectorAll( '.sse-archive-table, .sse-activity-table' ) ].map( ( table ) => ( {
 			// The name of an export is the heading of its row, and stands there without a name of its column.
 			headings: [ ...table.querySelectorAll( 'thead th' ) ].slice( table.querySelectorAll( 'tbody tr:first-child th' ).length ).map( ( heading ) => heading.textContent.trim() ),
-			names: [ ...table.querySelectorAll( 'tbody tr:first-child td' ) ].map( ( cell ) => globalThis.getComputedStyle( cell, '::before' ).content.replaceAll( '"', '' ) ),
+			names: [ ...table.querySelectorAll( 'tbody tr:first-child td' ) ].map( ( cell ) => globalThis.getComputedStyle( cell, '::before' ).content.slice( 1, -1 ) ),
 		} ) );
 		return { sideways: document.documentElement.scrollWidth - screen, outside: outside.map( ( element ) => `${ element.tagName } ${ element.className }` ), tables };
 	} );
