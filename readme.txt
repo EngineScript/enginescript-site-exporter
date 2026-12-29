@@ -3,7 +3,7 @@ Contributors: enginescript
 Tags: backup, export, migration, site export, database export
 Requires at least: 7.0
 Tested up to: 7.2
-Stable tag: 2.2.1
+Stable tag: 2.2.2
 Requires PHP: 8.3
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -130,7 +130,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 Released entries describe their historical versions, including earlier tool results and security claims. They are not guarantees about the current build; see the current installation instructions and FAQs for supported behavior.
 
-= Unreleased =
+= 2.2.2 =
 * **Change**: The question before an export is deleted names the file
 * **Change**: A spinner shows that the page is following a running export
 * **Change**: The security notice stands above the "Export Site" button and in the list of exports, no longer in one red paragraph at the bottom of the page
