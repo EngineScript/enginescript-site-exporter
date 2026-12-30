@@ -238,23 +238,25 @@ test( 'a failed status request changes nothing and is repeated', async () => {
 	} );
 
 	assert.match( panelText(), /archiving the files/ );
+	assert.match( view.document.querySelector( '.sse-export-progress' ).textContent, /reloads when/ );
 	assert.equal( view.timers.length, 2 );
 	assert.deepEqual( view.errors, [] );
 } );
 
-test( 'a refused status request says that the login has expired, and is not repeated', async () => {
-	// WordPress answers 400 without a login, and 403 when the page's nonce has expired.
+test( 'a refused status request says that the page can no longer follow the export, and is not repeated', async () => {
+	// WordPress answers 400 without a login, and 403 when only the page's nonce has expired; a firewall can answer 403 too.
 	for ( const status of [ 400, 403 ] ) {
 		await pollOnce( () => answer( null, status ) );
 
-		assert.match( panelText(), /^Your login has expired.*Reload this page/ );
+		assert.match( panelText(), /^This page can no longer follow the export\..*Reload this page/ );
+		assert.doesNotMatch( view.document.querySelector( '.sse-export-progress' ).textContent, /reloads when/, 'The page does not promise to reload any more.' );
 		assert.equal( spinnerTurns(), false, 'The page follows the export no longer.' );
 		assert.equal( view.timers.length, 1 );
 		assert.deepEqual( view.errors, [] );
 	}
 } );
 
-test( 'a server error is not taken for an expired login, and the request is repeated', async () => {
+test( 'a server error is not taken for a refusal, and the request is repeated', async () => {
 	await pollOnce( () => answer( null, 500 ) );
 
 	assert.match( panelText(), /archiving the files/ );

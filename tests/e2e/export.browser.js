@@ -100,7 +100,8 @@ async function expiredLogin( page ) {
 	await other.waitForFunction( ( before ) => document.querySelector( '.sse-export-status' ).textContent.trim() !== before, running.trim(), { timeout: 20000 } );
 	const expired = await status.innerText();
 	check( 'the spinner beside it has stopped', await other.locator( '.sse-export-progress .spinner' ).isHidden() );
-	check( 'a page whose login has expired says so, in place of "running"', expired.includes( 'Your login has expired' ) && expired.includes( 'Reload this page' ), { running, expired } );
+	check( 'a page without a login says that it cannot follow the export, in place of "running"', expired.includes( 'This page can no longer follow the export' ) && expired.includes( 'Reload this page' ), { running, expired } );
+	check( 'and does not promise to reload any more', ! ( await other.locator( '.sse-export-progress' ).innerText() ).includes( 'reloads when' ) );
 	await context.close();
 }
 
@@ -131,7 +132,7 @@ async function exportSite( page, limit, during = () => undefined ) {
 }
 
 /**
- * Check the lists of exports and of recent activity on a phone's screen: nothing is wider than it, and
+ * Check the lists of exports and of recent activity on small screens: nothing is wider than they are, and
  * every value has the name of its column.
  *
  * @param {import('@playwright/test').Page} page The screen with an export.
@@ -153,6 +154,20 @@ async function narrowScreen( page ) {
 	check( 'both lists name the column of each value there', found.tables.length === 2 && found.tables.every( ( { headings, names } ) => headings.length > 2 && headings.join() === names.join() ), found.tables );
 	check( 'the buttons of the export are in reach there', await page.locator( '.sse-archive-actions a' ).isVisible() && await page.locator( '.sse-confirm-delete button' ).isVisible() );
 	await axe( page, 'the lists on a narrow screen' );
+
+	// The smallest screen with columns: a message in one long word wraps, and leaves the short words beside it whole.
+	await page.setViewportSize( { width: 800, height: 800 } );
+	const columns = await page.locator( '.sse-activity-table tbody tr' ).first().evaluate( ( row ) => {
+		row.querySelector( 'td:last-child' ).textContent = 'long-name'.repeat( 60 );
+		const lines = [ ...row.querySelectorAll( 'td:nth-child(2), td:nth-child(3)' ) ].map( ( cell ) => {
+			const text = document.createRange();
+			text.selectNodeContents( cell );
+			return text.getClientRects().length;
+		} );
+		return { lines, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+	} );
+	check( 'a long message leaves the short columns beside it whole', columns.lines.join() === '1,1' && columns.sideways <= 0, columns );
+	await page.goto( SCREEN );
 	await page.setViewportSize( size );
 }
 

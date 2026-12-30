@@ -286,6 +286,7 @@ final class AdminPageTest extends SseTestCase {
 
 		$this->assertCount( 0, $page->query( '//form[contains(@class, "sse-export-form")]' ) );
 		$this->assertContains( esse_get_site_layout_error(), $this->texts( $page, '//div[contains(@class, "notice-error")]/p' ) );
+		$this->assertCount( 1, $page->query( '//p[strong[.="Security Notice:"]]' ), 'Exports made earlier can still be downloaded.' );
 	}
 
 	/**
@@ -405,13 +406,13 @@ final class AdminPageTest extends SseTestCase {
 		$this->assertSame( array( 'An export is running: archiving the files. It started at 12:00.' ), $this->texts( $page, '//*[@role="status"]' ) );
 		$url = $page->query( '//div[@data-sse-status-url]' )->item( 0 )->getAttribute( 'data-sse-status-url' );
 		$this->assertSame( admin_url( 'admin-ajax.php' ) . '?action=sse_export_status&_ajax_nonce=' . wp_create_nonce( 'sse_export_status' ), $url );
-		$this->assertStringContainsString( 'Your login has expired', $page->evaluate( 'string(//div/@data-sse-expired-text)' ) );
+		$this->assertStringStartsWith( 'This page can no longer follow the export.', $page->evaluate( 'string(//div/@data-sse-expired-text)' ) );
 		$this->assertSame( 1, $page->query( '//span[@class="spinner is-active"]' )->length );
 		$this->assertSame( 0, $page->query( '//*[@role="status"]//span' )->length, 'New text in the status line must not remove the spinner.' );
 	}
 
 	/**
-	 * What an export contains is said before the button that creates one, and when it is deleted in the list of exports.
+	 * What an export contains, and when it is deleted, is said with the list of exports, before the button that creates one.
 	 *
 	 * @return void
 	 */
@@ -420,7 +421,7 @@ final class AdminPageTest extends SseTestCase {
 
 		$this->assertSame(
 			array( 'Security Notice: An export contains the whole site: its files and its database, including password hashes and wp-config.php. Only administrators who can open this page can create or download one.' ),
-			$this->texts( $page, '//form[contains(@class, "sse-export-form")]/preceding-sibling::p[strong[.="Security Notice:"]]' )
+			$this->texts( $page, '//h2[.="Create an export"]/preceding-sibling::p[strong[.="Security Notice:"]]' )
 		);
 		$this->assertSame(
 			array( 'Each export is scheduled for deletion ' . human_time_diff( 0, ESSE_EXPORT_RETENTION_SECONDS ) . ' after it is created. Deletion can be delayed if WordPress cron does not run, so download the export promptly and delete it when you are finished.' ),
@@ -562,6 +563,7 @@ final class AdminPageTest extends SseTestCase {
 			$this->texts( $page, '//table[contains(@class, "sse-activity-table")]/tbody/tr/td[4]' ),
 			'Newest first; markup in a stored message was removed when it was read.'
 		);
+		$this->assertCount( 3, $page->query( '//tbody/tr/td[4][@class="sse-activity-message"]' ), 'Only a message may break inside a word.' );
 		$this->assertSame( array( 'Error', 'Security', 'Activity' ), $this->texts( $page, '//table[contains(@class, "sse-activity-table")]/tbody/tr/td[3]' ) );
 		$this->assertSame( array( 'User 7 (no longer exists)', 'System', 'User 7 (no longer exists)' ), $this->texts( $page, '//table[contains(@class, "sse-activity-table")]/tbody/tr/td[2]' ) );
 		$this->assertSame( 4, $page->query( '//table[contains(@class, "sse-activity-table")]/thead/tr/th[@scope="col"]' )->length );
