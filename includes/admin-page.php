@@ -390,6 +390,7 @@ function esse_render_export_archive_list(): void {
 			</tbody>
 		</table>
 	<?php endif; ?>
+	<p><strong><?php esc_html_e( 'Security Notice:', 'enginescript-site-exporter' ); ?></strong> <?php esc_html_e( 'An export contains the whole site: its files and its database, including password hashes and wp-config.php. Only administrators who can open this page can create or download one.', 'enginescript-site-exporter' ); ?></p>
 	<p>
 		<?php
 		printf(
@@ -470,7 +471,7 @@ function esse_render_activity_records(): void {
 						<td data-colname="<?php esc_attr_e( 'Time', 'enginescript-site-exporter' ); ?>"><?php echo esc_html( esse_normalize_string_value( wp_date( $date_format, $record['time'] ) ) ); ?></td>
 						<td data-colname="<?php esc_attr_e( 'User', 'enginescript-site-exporter' ); ?>"><?php echo esc_html( esse_get_activity_record_user_label( $record['user_id'] ) ); ?></td>
 						<td data-colname="<?php esc_attr_e( 'Type', 'enginescript-site-exporter' ); ?>"><?php echo esc_html( esse_get_activity_record_type_label( $record['level'] ) ); ?></td>
-						<td data-colname="<?php esc_attr_e( 'Details', 'enginescript-site-exporter' ); ?>"><?php echo esc_html( $record['message'] ); ?></td>
+						<td class="sse-activity-message" data-colname="<?php esc_attr_e( 'Details', 'enginescript-site-exporter' ); ?>"><?php echo esc_html( $record['message'] ); ?></td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
@@ -545,7 +546,8 @@ function esse_render_site_layout_error( string $message ): void {
  * Renders the state of the running export, in place of the export form.
  *
  * The page script asks for the state now and then, and reloads the page when the export has ended.
- * When the login has expired it gets no answer any more, and shows the text for that instead.
+ * A refused request, for example after the login has expired, ends that, and the page shows the text
+ * for it instead. The request does not say why it was refused, so the text does not name one reason.
  *
  * @since 2.2.0
  * @param array{started_at:int,step:string} $export Running export.
@@ -562,13 +564,13 @@ function esse_render_running_export( array $export ): void {
 	<div
 		class="sse-section-spacing sse-export-progress"
 		data-sse-status-url="<?php echo esc_url( $status_url ); ?>"
-		data-sse-expired-text="<?php esc_attr_e( 'Your login has expired, so this page no longer follows the export. The export continues on the server. Reload this page to see its result.', 'enginescript-site-exporter' ); ?>"
+		data-sse-expired-text="<?php esc_attr_e( 'This page can no longer follow the export. The export continues on the server. Reload this page to see its result; you may have to log in again.', 'enginescript-site-exporter' ); ?>"
 	>
 		<div class="sse-export-state">
 			<span class="spinner is-active"></span>
 			<p class="sse-export-status" role="status"><?php echo esc_html( esse_get_running_export_message( $export ) ); ?></p>
 		</div>
-		<p><?php esc_html_e( 'The export runs in the background on the server, so you can leave this page and come back later. This page reloads when the export has ended.', 'enginescript-site-exporter' ); ?></p>
+		<p class="sse-export-hint"><?php esc_html_e( 'The export runs in the background on the server, so you can leave this page and come back later. This page reloads when the export has ended.', 'enginescript-site-exporter' ); ?></p>
 	</div>
 	<?php
 }
@@ -609,7 +611,6 @@ function esse_exporter_page_html(): void {
 		<?php else : ?>
 		<p><?php esc_html_e( 'Click the button below to generate an EngineScript-compatible site archive containing your WordPress files and the database.', 'enginescript-site-exporter' ); ?></p>
 		<p><strong><?php esc_html_e( 'Warning:', 'enginescript-site-exporter' ); ?></strong> <?php esc_html_e( 'This can take a long time and consume significant server resources, especially on large sites. Ensure your server has sufficient disk space.', 'enginescript-site-exporter' ); ?></p>
-		<p><strong><?php esc_html_e( 'Security Notice:', 'enginescript-site-exporter' ); ?></strong> <?php esc_html_e( 'An export contains the whole site: its files and its database, including password hashes and wp-config.php. Only administrators who can open this page can create or download one.', 'enginescript-site-exporter' ); ?></p>
 		<p class="sse-section-spacing">
 			<?php
 			// printf is standard in WordPress for translatable strings with placeholders. All variables are escaped.

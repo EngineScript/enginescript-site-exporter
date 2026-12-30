@@ -31,9 +31,10 @@
 	margin-bottom: 20px;
 }
 
-/* A long file name or message wraps inside its column instead of widening the table. */
+/* A long file name or message wraps inside its column instead of widening the table. Not for the other
+   cells: a long message beside them would squeeze their columns until short words break. */
 .sse-archive-table code,
-.sse-activity-table td {
+.sse-activity-message {
 	overflow-wrap: anywhere;
 }
 
