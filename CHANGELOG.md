@@ -9,12 +9,12 @@ see the current README and Security Policy for supported behavior and guidance.
 ### Changes
 
 - **Question Before Deleting**: The question before an export is deleted now names the file, so with several exports in the list you can see which one it is about.
-- **Running Export**: WordPress's spinner now turns beside the state of a running export, so you can see that the page is still following it. It stops when your login has expired.
-- **Security Notice**: What an export contains now stands above the "Export Site" button, and when an export is deleted now stands in the list of exports. Before, both were in one long red paragraph at the bottom of the page.
+- **Running Export**: WordPress's spinner now turns beside the state of a running export, so you can see that the page is still following it. It stops when the page can no longer follow it.
+- **Security Notice**: What an export contains and when it is deleted now stands below the list of exports, above the "Export Site" button. Before, it was one long red paragraph at the bottom of the page.
 
 ### Fixes
 
-- **Expired Login During an Export**: When your login expires while an export runs, the page now says so and asks you to reload it. Before, it kept saying "An export is running", also long after the export had ended.
+- **Expired Login During an Export**: When your login expires while an export runs, the page now says that it can no longer follow the export and asks you to reload it. Before, it kept saying "An export is running", also long after the export had ended.
 - **Narrow Screens**: The lists of exports and of recent activity now fit a phone's screen: each value gets a line of its own with the name of its column, and long file names wrap. Before, the page was more than twice as wide as a phone's screen, and the buttons were outside it.
 
 ## 2.2.1 - December 27, 2026

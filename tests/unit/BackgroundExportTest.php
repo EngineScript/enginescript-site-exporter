@@ -140,6 +140,16 @@ final class BackgroundExportTest extends SseTestCase {
 		$this->assertTrue( esse_is_export_interrupted( $lease ) );
 	}
 
+	public function test_the_page_says_what_an_export_contains_while_one_runs(): void {
+		$this->prepare_export();
+
+		$html = $this->capture( 'esse_exporter_page_html' );
+
+		$this->assertStringContainsString( 'data-sse-status-url', $html );
+		$this->assertStringNotContainsString( 'sse-export-form', $html );
+		$this->assertSame( 1, substr_count( $html, 'Security Notice:' ), 'Exports made earlier can still be downloaded.' );
+	}
+
 	public function test_an_interrupted_export_is_cleaned_up_and_reported(): void {
 		$this->prepare_export();
 		fclose( esse_lock_export_worker_file( $this->directory ) );
