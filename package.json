@@ -43,11 +43,11 @@
     "katex": "0.19.0",
     "re2js": "2.8.7",
     "@stryker-mutator/core": {
-      "minimatch": "11.0.25"
+      "minimatch": "11.0.26"
     },
     "@stryker-mutator/tap-runner": {
-      "glob": "14.0.9",
-      "minimatch": "11.0.25"
+      "glob": "15.0.14",
+      "minimatch": "11.0.26"
     },
     "typed-rest-client": {
       "qs": "6.17.2"
