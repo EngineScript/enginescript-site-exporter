@@ -598,6 +598,7 @@ function esse_exporter_page_html(): void {
 	<div class="wrap">
 		<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
 		<?php esse_render_exporter_notices(); ?>
+		<?php esse_render_legacy_export_notices(); ?>
 		<?php esse_render_export_result_notice(); ?>
 		<?php esse_render_transport_warning(); ?>
 		<?php esse_render_import_requirement_warnings(); ?>

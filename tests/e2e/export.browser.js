@@ -10,7 +10,7 @@
 const playwright = require( '@playwright/test' );
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
-const { BASE, OUT, PASS, SOURCE, TARGET, axe, check, docker, inside, json, login, state, submitForm, waitForNewPage } = require( './lib.js' );
+const { BASE, OUT, PASS, SOURCE, TARGET, axe, check, docker, inside, json, login, markPage, state, submitForm, waitForNewPage } = require( './lib.js' );
 
 const engine = process.argv[ 2 ] || 'chromium';
 const SCREEN = `${ BASE }/wp-admin/tools.php?page=enginescript-site-exporter`;
@@ -122,10 +122,10 @@ async function exportSite( page, limit, during = () => undefined ) {
 	// again when the export has ended; nothing here helps it along.
 	const progress = page.locator( '.sse-export-progress' );
 	if ( await progress.count() > 0 ) {
-		const origin = await page.evaluate( () => performance.timeOrigin );
+		await markPage( page );
 		check( `limit ${ limit }: a running export shows its state in place of the form`, await page.locator( '.sse-export-form' ).count() === 0 && ( await progress.innerText() ).length > 40 );
 		check( `limit ${ limit }: a spinner shows that it is alive`, await progress.locator( '.spinner' ).isVisible() );
-		const [ first ] = await Promise.allSettled( [ during( page ), waitForNewPage( page, origin ) ] );
+		const [ first ] = await Promise.allSettled( [ during( page ), waitForNewPage( page ) ] );
 		check( `limit ${ limit }: nothing went wrong beside the export`, first.status === 'fulfilled', String( first.reason ) );
 	}
 	return ( await page.locator( '.notice-success, .notice-error' ).allInnerTexts() ).join( '\n' );

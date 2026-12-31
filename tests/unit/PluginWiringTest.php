@@ -45,6 +45,9 @@ final class PluginWiringTest extends SseTestCase {
 			'sse_bulk_cleanup_exports'       => 'esse_bulk_cleanup_exports_handler',
 			'sse_recover_expired_export'     => 'esse_recover_expired_export_handler',
 			'sse_export_housekeeping'        => 'esse_export_housekeeping_handler',
+			'load-plugins.php'               => 'esse_add_legacy_export_notices_to_plugins_screen',
+			'admin_post_sse_remove_legacy_exports' => 'esse_handle_legacy_export_removal',
+			'sse_remove_legacy_exports'      => 'esse_remove_legacy_exports_handler',
 		);
 
 		foreach ( $expected as $hook => $callback ) {
@@ -81,7 +84,7 @@ final class PluginWiringTest extends SseTestCase {
 		esse_init_plugin();
 
 		$names = esse_get_scheduled_hook_names();
-		$this->assertCount( 4, $names );
+		$this->assertCount( 5, $names );
 		foreach ( $names as $hook ) {
 			$this->assertArrayHasKey( $hook, $GLOBALS['sse_test']['hooks'], $hook );
 		}

@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-30T00:42:17+00:00\n"
+"POT-Creation-Date: 2026-12-31T02:01:21+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: enginescript-site-exporter\n"
@@ -250,53 +250,53 @@ msgstr ""
 msgid "You do not have permission to view this page."
 msgstr ""
 
-#: includes/admin-page.php:605
+#: includes/admin-page.php:606
 msgid "Create an export"
 msgstr ""
 
-#: includes/admin-page.php:612
+#: includes/admin-page.php:613
 msgid "Click the button below to generate an EngineScript-compatible site archive containing your WordPress files and the database."
 msgstr ""
 
-#: includes/admin-page.php:613
+#: includes/admin-page.php:614
 msgid "Warning:"
 msgstr ""
 
-#: includes/admin-page.php:613
+#: includes/admin-page.php:614
 msgid "This can take a long time and consume significant server resources, especially on large sites. Ensure your server has sufficient disk space."
 msgstr ""
 
 #. translators: %s: directory path.
-#: includes/admin-page.php:619
+#: includes/admin-page.php:620
 #, php-format
 msgid "Exports are stored in this private server directory: %s"
 msgstr ""
 
-#: includes/admin-page.php:628
+#: includes/admin-page.php:629
 msgid "The export is starting."
 msgstr ""
 
-#: includes/admin-page.php:637
+#: includes/admin-page.php:638
 msgid "Maximum File Size"
 msgstr ""
 
-#: includes/admin-page.php:646
+#: includes/admin-page.php:647
 msgid "Files larger than this size are excluded. \"No per-file limit\" removes this size filter, but other exclusions and overall export limits still apply."
 msgstr ""
 
-#: includes/admin-page.php:653
+#: includes/admin-page.php:654
 msgid "Export Site"
 msgstr ""
 
-#: includes/admin-page.php:660
+#: includes/admin-page.php:661
 msgid "This plugin is part of the EngineScript project."
 msgstr ""
 
-#: includes/admin-page.php:662
+#: includes/admin-page.php:663
 msgid "Visit the EngineScript GitHub page"
 msgstr ""
 
-#: includes/admin-page.php:663
+#: includes/admin-page.php:664
 msgid "(opens in a new tab)"
 msgstr ""
 
@@ -486,6 +486,7 @@ msgid "Invalid deletion request."
 msgstr ""
 
 #: includes/download.php:75
+#: includes/legacy-exports.php:382
 msgid "You do not have permission to delete export files."
 msgstr ""
 
@@ -680,6 +681,52 @@ msgstr ""
 
 #: includes/lease.php:636
 msgid "The lock of the export expired, so the export was stopped."
+msgstr ""
+
+#. translators: %s: number of files
+#: includes/legacy-exports.php:332
+#, php-format
+msgid "EngineScript Site Exporter deleted %s export file that version 2.1.0 had left on the server."
+msgid_plural "EngineScript Site Exporter deleted %s export files that version 2.1.0 had left on the server."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: number of files, 2: directory path
+#: includes/legacy-exports.php:348
+#, php-format
+msgid "Version 2.1.0 of EngineScript Site Exporter left %1$s export file of this site in %2$s."
+msgid_plural "Version 2.1.0 of EngineScript Site Exporter left %1$s export files of this site in %2$s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/legacy-exports.php:354
+msgid "Automatic deletion does not work on this site: the scheduled task could not be created, or it did not run. Use the button below."
+msgstr ""
+
+#. translators: %s: date
+#: includes/legacy-exports.php:357
+#, php-format
+msgid "Automatic deletion is planned for %s. If you still need such a file, copy it from the server before then."
+msgstr ""
+
+#: includes/legacy-exports.php:362
+msgid "Such a file can contain the database, with password hashes, and wp-config.php."
+msgstr ""
+
+#: includes/legacy-exports.php:367
+msgid "Delete the 2.1.0 export files now"
+msgstr ""
+
+#. translators: %s: number of files
+#: includes/legacy-exports.php:391
+#, php-format
+msgid "Could not delete %s export file of version 2.1.0. Check the permissions of the directory."
+msgid_plural "Could not delete %s export files of version 2.1.0. Check the permissions of the directory."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/legacy-exports.php:400
+msgid "The export files of version 2.1.0 were already gone."
 msgstr ""
 
 #: includes/process.php:56

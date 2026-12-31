@@ -92,6 +92,11 @@ if ( ! defined( 'ESSE_EXPORT_START_TIMEOUT_SECONDS' ) ) {
 	define( 'ESSE_EXPORT_START_TIMEOUT_SECONDS', 30 );
 }
 
+// Define how long administrators are warned before the files that version 2.1.0 left behind are deleted.
+if ( ! defined( 'ESSE_LEGACY_EXPORT_NOTICE_SECONDS' ) ) {
+	define( 'ESSE_LEGACY_EXPORT_NOTICE_SECONDS', 604800 );
+}
+
 if ( ! defined( 'ESSE_DEFAULT_PROCESS_TERMINATION_GRACE_MILLISECONDS' ) ) {
 	define( 'ESSE_DEFAULT_PROCESS_TERMINATION_GRACE_MILLISECONDS', 2000 );
 }
@@ -136,6 +141,7 @@ require_once __DIR__ . '/includes/background.php';
 require_once __DIR__ . '/includes/tar.php';
 require_once __DIR__ . '/includes/archive.php';
 require_once __DIR__ . '/includes/cleanup.php';
+require_once __DIR__ . '/includes/legacy-exports.php';
 require_once __DIR__ . '/includes/download.php';
 
 /**
@@ -185,6 +191,11 @@ function esse_init_plugin(): void {
 
 	// Hook export deletion handler.
 	add_action( 'admin_post_sse_delete_export', 'esse_handle_export_deletion' );
+
+	// Hook the warning about files that version 2.1.0 left behind, and their removal.
+	add_action( 'load-plugins.php', 'esse_add_legacy_export_notices_to_plugins_screen' );
+	add_action( 'admin_post_sse_remove_legacy_exports', 'esse_handle_legacy_export_removal' );
+	add_action( 'sse_remove_legacy_exports', 'esse_remove_legacy_exports_handler' );
 }
 
 /**

@@ -75,13 +75,26 @@ function json( server, ...args ) {
 }
 
 /**
- * Wait until a page other than the one with this time origin has loaded.
+ * Mark the document that is open, so that waitForNewPage() can tell a new one from it.
  *
- * @param {import('@playwright/test').Page} page   Page.
- * @param {number}                          origin performance.timeOrigin of the old document.
+ * performance.timeOrigin cannot tell them apart: WebKit works it out again on each read, and on some
+ * pages it changes by a millisecond.
+ *
+ * @param {import('@playwright/test').Page} page Page.
  */
-async function waitForNewPage( page, origin ) {
-	await page.waitForFunction( ( before ) => performance.timeOrigin !== before && document.readyState === 'complete', origin, { timeout: 240000, polling: 250 } );
+async function markPage( page ) {
+	await page.evaluate( () => {
+		globalThis.esTestOldPage = true;
+	} );
+}
+
+/**
+ * Wait until a page other than the marked one has loaded.
+ *
+ * @param {import('@playwright/test').Page} page Page.
+ */
+async function waitForNewPage( page ) {
+	await page.waitForFunction( () => ! globalThis.esTestOldPage && document.readyState === 'complete', null, { timeout: 240000, polling: 250 } );
 }
 
 /**
@@ -91,9 +104,9 @@ async function waitForNewPage( page, origin ) {
  * @param {import('@playwright/test').Locator} button Button.
  */
 async function submitForm( page, button ) {
-	const origin = await page.evaluate( () => performance.timeOrigin );
+	await markPage( page );
 	await button.click();
-	await waitForNewPage( page, origin );
+	await waitForNewPage( page );
 }
 
 /**
@@ -133,4 +146,4 @@ async function axe( page, label ) {
 	check( `axe: ${ label }`, result.violations.length === 0, result.violations.map( ( v ) => `${ v.id }: ${ v.nodes.map( ( n ) => n.target.join( ' ' ) ).join( ', ' ) }` ) );
 }
 
-module.exports = { BASE, OUT, PASS, SOURCE, TARGET, axe, check, docker, inside, json, login, state, submitForm, waitForNewPage };
+module.exports = { BASE, OUT, PASS, SOURCE, TARGET, axe, check, docker, inside, json, login, markPage, state, submitForm, waitForNewPage };

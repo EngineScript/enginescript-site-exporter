@@ -604,7 +604,7 @@ function wp_admin_notice( $message, $args = array() ) {
 		),
 		$args
 	);
-	$classes = array_merge( array( 'notice' ), '' === $args['type'] ? array() : array( 'notice-' . $args['type'] ), $args['additional_classes'] );
+	$classes = array_merge( array( 'notice' ), '' === $args['type'] ? array() : array( 'notice-' . $args['type'] ), empty( $args['dismissible'] ) ? array() : array( 'is-dismissible' ), $args['additional_classes'] );
 
 	echo '<div class="' . esc_attr( implode( ' ', $classes ) ) . '">' . ( $args['paragraph_wrap'] ? '<p>' . $message . '</p>' : $message ) . '</div>';
 }
@@ -885,13 +885,47 @@ function wp_send_json_success( $data = null ) {
 }
 
 /**
- * Build an address of the site.
+ * Build an address of the site. A test can set another one in home.
  *
  * @param string $path Path.
  * @return string
  */
 function home_url( $path = '' ) {
-	return 'https://example.com' . $path;
+	return ( $GLOBALS['sse_test']['home'] ?? 'https://example.com' ) . $path;
+}
+
+/**
+ * Get the name of the site.
+ *
+ * @return string
+ */
+function get_bloginfo() {
+	return $GLOBALS['sse_test']['site_name'] ?? 'Example Site';
+}
+
+/**
+ * Clean a file name as WordPress does, as far as the names in the tests need it.
+ *
+ * WordPress takes a middle part that looks like a file extension for one, and adds an underscore
+ * to it unless files of that type may be uploaded.
+ *
+ * @param string $filename File name.
+ * @return string
+ */
+function sanitize_file_name( $filename ) {
+	$filename = trim( (string) preg_replace( '/[^a-zA-Z0-9._-]+/', '-', $filename ), '.-_' );
+	$parts    = explode( '.', $filename );
+	if ( count( $parts ) <= 2 ) {
+		return $filename;
+	}
+
+	$name      = array_shift( $parts );
+	$extension = array_pop( $parts );
+	foreach ( $parts as $part ) {
+		$name .= '.' . $part . ( preg_match( '/^[a-zA-Z]{2,5}\d?$/', $part ) && ! in_array( $part, array( 'jpg', 'png', 'zip' ), true ) ? '_' : '' );
+	}
+
+	return $name . '.' . $extension;
 }
 
 /**
@@ -1010,12 +1044,14 @@ function get_transient( $name ) {
 /**
  * Store a transient.
  *
- * @param string $name  Transient name.
- * @param mixed  $value Value.
+ * @param string $name       Transient name.
+ * @param mixed  $value      Value.
+ * @param int    $expiration Seconds to keep it.
  * @return true
  */
-function set_transient( $name, $value ) {
-	$GLOBALS['sse_test']['transients'][ $name ] = $value;
+function set_transient( $name, $value, $expiration = 0 ) {
+	$GLOBALS['sse_test']['transients'][ $name ]        = $value;
+	$GLOBALS['sse_test']['transient_seconds'][ $name ] = $expiration;
 	return true;
 }
 
