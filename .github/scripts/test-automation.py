@@ -201,8 +201,9 @@ class AutomationTests(unittest.TestCase):
         self.assertFalse(accepts_run([run, dict(run, id=2, conclusion="failure")]))
         workflow = (WORKFLOWS / "wp-compatibility-test.yml").read_text()
         names = [name for name in re.findall(r"^    name: (.+)$", workflow, re.MULTILINE) if "${{" not in name]
-        # This job runs only after a failure, so it is not a quality job.
+        # These jobs run only after a failure, so they are not quality jobs.
         names.remove("Report failed Plugin Check")
+        names.remove("Report failed WordPress tests")
         names += [
             f"Test WordPress {wp} with PHP {php} (highest deps)"
             for php in ("8.3", "8.4", "8.5")
