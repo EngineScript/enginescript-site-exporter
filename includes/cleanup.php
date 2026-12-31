@@ -160,7 +160,7 @@ function esse_schedule_export_housekeeping(): void {
  * @return string[] Hook names.
  */
 function esse_get_scheduled_hook_names(): array {
-	return [ 'sse_export_housekeeping', 'sse_bulk_cleanup_exports', 'sse_delete_export_file', 'sse_recover_expired_export' ];
+	return [ 'sse_export_housekeeping', 'sse_bulk_cleanup_exports', 'sse_delete_export_file', 'sse_recover_expired_export', 'sse_remove_legacy_exports' ];
 }
 
 /**
@@ -199,8 +199,21 @@ function esse_get_export_cleanup_directory(): string {
  * @return bool True when the directory was removed.
  */
 function esse_remove_export_base_directory( string $export_dir ): bool {
+	return esse_is_trusted_export_base( $export_dir ) && esse_remove_directory_with_protection_files_only( $export_dir );
+}
+
+/**
+ * Removes a directory that holds nothing but the two protection files, or nothing at all.
+ *
+ * The caller has checked that the directory is a real one and belongs to this process.
+ *
+ * @since 2.3.0
+ * @param string $export_dir Directory path.
+ * @return bool True when the directory was removed.
+ */
+function esse_remove_directory_with_protection_files_only( string $export_dir ): bool {
 	$filesystem = esse_get_filesystem();
-	if ( is_wp_error( $filesystem ) || ! esse_is_trusted_export_base( $export_dir ) ) {
+	if ( is_wp_error( $filesystem ) ) {
 		return false;
 	}
 
@@ -306,6 +319,8 @@ function esse_register_uninstall_callback(): void {
  */
 function esse_uninstall_plugin(): void {
 	esse_remove_plugin_runtime_state();
+	esse_remove_legacy_exports();
+	delete_transient( 'sse_removed_legacy_exports' );
 	delete_option( 'sse_error_logs' );
 
 	$export_dir = esse_get_export_directory_path();
@@ -362,6 +377,7 @@ function esse_uninstall_plugin(): void {
 function esse_export_housekeeping_handler(): void {
 	esse_prune_expired_stored_logs();
 	esse_cleanup_stale_export_directories();
+	esse_schedule_found_legacy_export_removal();
 }
 
 /**

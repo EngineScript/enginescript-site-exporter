@@ -130,6 +130,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 Released entries describe their historical versions, including earlier tool results and security claims. They are not guarantees about the current build; see the current installation instructions and FAQs for supported behavior.
 
+= Unreleased =
+* **Feature**: The plugin finds the export files that version 2.1.0 left in the temporary directory, warns administrators on the exporter page and the Plugins screen, and deletes them after seven days, or at once with a button
+
 = 2.2.2 =
 * **Change**: The question before an export is deleted names the file
 * **Change**: A spinner shows that the page is following a running export

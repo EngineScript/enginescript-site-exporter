@@ -142,16 +142,17 @@ Deployment facts:
 
 ### S6 Scheduled cleanup, recovery, deactivation, uninstall
 
-- paths: `includes/cleanup.php`, `includes/lease.php`
+- paths: `includes/cleanup.php`, `includes/lease.php`, `includes/legacy-exports.php`
 - reached by: P1 (WP-Cron trigger), P3, P5
-- input: cron arguments from the stored cron option (file path, owner UUID), the entries of the export base directory, the lease rows.
+- input: cron arguments from the stored cron option (file path, owner UUID), the entries of the export base directory and of the fixed-name directory of version 2.1.0, the lease rows.
 - invariants:
   - I29 Scheduled deletion requires a string argument, a filename that passes `esse_validate_filename_format`, a parent directory name that matches the private pattern, and `esse_validate_export_file_path`. Enforced: `includes/cleanup.php` `esse_delete_export_file_handler`.
   - I30 Recovery requires a UUIDv4 owner and a compare-and-delete of that exact lease. Enforced: `includes/cleanup.php` `esse_recover_expired_export_handler`; `includes/lease.php` `esse_compare_and_delete_export_lease`.
   - I31 A tree is deleted only when the base directory passes `esse_is_trusted_export_base` and its path passes `esse_check_path_traversal`, has the base directory as a string prefix, and is contained after `realpath`. A symlink is unlinked, never followed, and children are removed before their parents. Enforced: `includes/archive.php` `esse_delete_directory_tree`, `esse_delete_directory_contents`.
   - I32 Stale cleanup removes only directory entries that match the private name pattern, are not links, are not the directory of the active lease, and are older than both the lease lifetime and the time that finished exports are kept, plus one hour. Enforced: `includes/cleanup.php` `esse_is_stale_export_directory_entry`.
   - I33 Deactivation unschedules every plugin hook, deletes the lease and the job record, and deletes every export directory. Enforced: `includes/cleanup.php` `esse_remove_plugin_runtime_state`.
-- sinks: `rmdir`, `wp_delete_file`, option deletes.
+  - I47 The fixed-name directory of version 2.1.0 can be writable by P3, so it is only looked at when it is a real directory owned by the effective user. A file there is deleted only when its name is one of the exact patterns of version 2.1.0 with this site's identifier, it is a regular file owned by the effective user, it is contained after `realpath`, and it is older than one hour. No tree is deleted there: only those files, one `manifest.txt`, the two protection files, and directories that are empty. The manual removal is a POST with the nonce action `sse_remove_legacy_exports` and `esse_current_user_can_export_site()`. Enforced: `includes/legacy-exports.php` `esse_get_legacy_export_directory`, `esse_get_legacy_export_candidates`, `esse_is_legacy_export_file`, `esse_handle_legacy_export_removal`.
+- sinks: `rmdir`, `wp_delete_file`, `wp_delete_file_from_directory`, option deletes.
 
 ### S7 Exporter admin page and assets
 

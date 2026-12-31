@@ -123,6 +123,8 @@ Each export is written inside a random private child directory with private file
 
 The plugin schedules deletion for 2 hours after creation, which leaves time to notice that a long export has finished and to download it, but limits how long sensitive data remains on the server. Actual deletion depends on WordPress cron running successfully, so it may occur later. If a system cron job runs WordPress cron, run it as the same user as the website's PHP: cleanup leaves an export directory that belongs to another user alone, also when it runs as root. Download the archive promptly and delete it manually when finished. If `DISABLE_WP_CRON` is enabled, configure an external cron runner. Deactivating the plugin deletes every export at once, because an inactive plugin can no longer delete them.
 
+After an update from version 2.1.0, files of that version can still be in the directory `enginescript-site-exporter-exports` in the temporary directory. The plugin then shows a notice on the exporter page and on the Plugins screen, and deletes this site's files there seven days later, or at once when you press the button in the notice.
+
 ### Can I create multiple exports?
 
 Yes, sequentially. Only one export can run at a time within a single-site installation or the current multisite network. Each export uses a separate random private directory. The one-at-a-time rule relies on a database lock and on reading the current state of the database, so it is not supported on installations that send reads to database replicas.

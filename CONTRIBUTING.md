@@ -90,6 +90,7 @@ enginescript-site-exporter/
 |   |-- export.php
 |   |-- helpers.php
 |   |-- lease.php
+|   |-- legacy-exports.php
 |   |-- process.php
 |   |-- security.php
 |   `-- tar.php

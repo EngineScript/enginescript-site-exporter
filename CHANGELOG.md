@@ -4,6 +4,12 @@ Released sections describe their historical versions, including earlier tool
 results and security claims. They are not guarantees about the current build;
 see the current README and Security Policy for supported behavior and guidance.
 
+## Unreleased
+
+### Features
+
+- **Files Left by Version 2.1.0**: The plugin now finds the export files that version 2.1.0 left in its directory `enginescript-site-exporter-exports` in the temporary directory: archives that were not deleted before the update, and the database dump or the staging directory of an export that the server cut short. A notice on the exporter page and on the Plugins screen says how many files there are and where, and when they will be deleted: seven days after they were found. A button deletes them at once. Only files whose names carry this site's host name are touched, because other sites on the same server can share that directory. This replaces the advice in the notes of version 2.1.3 to delete the directory by hand.
+
 ## 2.2.2 - December 29, 2026
 
 ### Changes

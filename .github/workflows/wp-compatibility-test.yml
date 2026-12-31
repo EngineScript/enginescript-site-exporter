@@ -2403,6 +2403,9 @@ jobs:
                   $this->assertSame(10, has_action('admin_post_sse_delete_export', 'esse_handle_export_deletion'));
                   $this->assertSame(10, has_action('sse_delete_export_file', 'esse_delete_export_file_handler'));
                   $this->assertSame(10, has_action('sse_bulk_cleanup_exports', 'esse_bulk_cleanup_exports_handler'));
+                  $this->assertSame(10, has_action('load-plugins.php', 'esse_add_legacy_export_notices_to_plugins_screen'));
+                  $this->assertSame(10, has_action('admin_post_sse_remove_legacy_exports', 'esse_handle_legacy_export_removal'));
+                  $this->assertSame(10, has_action('sse_remove_legacy_exports', 'esse_remove_legacy_exports_handler'));
               }
 
               public function test_plugin_constants_defined() {
@@ -2821,7 +2824,7 @@ jobs:
                   foreach (esse_get_scheduled_hook_names() as $hook) {
                       $this->assertTrue(wp_schedule_single_event(time() + 600, $hook, [$zip]));
                   }
-                  $this->assertCount(4, array_unique($this->sse_get_scheduled_plugin_hooks()));
+                  $this->assertCount(5, array_unique($this->sse_get_scheduled_plugin_hooks()));
 
                   esse_deactivate_plugin();
 
