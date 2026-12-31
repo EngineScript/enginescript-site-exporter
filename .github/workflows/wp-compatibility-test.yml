@@ -39,11 +39,13 @@ jobs:
   plugin-check:
     name: WP Plugin Check (PHP 8.3)
     runs-on: ubuntu-latest
-    # The job files an issue when it fails on main.
+    # Plugin Check installs the newest @wordpress/env and its npm packages, which no lock file
+    # holds, so this job may only read. plugin-check-issue files the issue when it fails on main.
     permissions:
       contents: read
-      issues: write
     timeout-minutes: 45
+    outputs:
+      failure-stage: ${{ steps.checkout_code.outcome == 'failure' && 'checkout_code' || steps.setup_php_8_3.outcome == 'failure' && 'setup_php_8_3' || steps.clear_any_existing_composer_cache.outcome == 'failure' && 'clear_any_existing_composer_cache' || steps.install_composer_dependencies_no_cache.outcome == 'failure' && 'install_composer_dependencies_no_cache' || steps.clean_up_potential_artifact_directories.outcome == 'failure' && 'clean_up_potential_artifact_directories' || steps.prepare_plugin_check_build_directory.outcome == 'failure' && 'prepare_plugin_check_build_directory' || steps.wordpress_plugin_check.outcome == 'failure' && 'wordpress_plugin_check' || steps.handle_plugin_check_completion.outcome == 'failure' && 'handle_plugin_check_completion' || 'unknown_or_canceled' }}
 
     steps:
       - name: Checkout code
@@ -112,9 +114,9 @@ jobs:
         id: wordpress_plugin_check
         uses: WordPress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e  # v1.1.9
         with:
-          # Comment only on trusted, same-repository human PRs. An empty token
-          # skips the action's optional comment, not checks or annotations.
-          repo-token: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' && github.token || '' }}
+          # The job may not write, so it cannot comment on a pull request. An empty
+          # token skips that optional comment, not the checks or annotations.
+          repo-token: ''
           # Production-style plugin directory. Excludes repo-only files such as
           # .github, GEMINI.md, and other development artifacts.
           build-dir: './plugin-check-build/enginescript-site-exporter'
@@ -196,26 +198,34 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+  plugin-check-issue:
+    name: Report failed Plugin Check
+    needs: plugin-check
+    if: ${{ failure() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        id: checkout_code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Create issue on plugin check failure
         id: create_issue_on_plugin_check_failure
-        if: ${{ failure() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.actor != 'dependabot[bot]' }}
         uses: JasonEtco/create-an-issue@1b14a70e4d8dc185e5cc76d3bec9eab20257b2c5  # v2.9.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          FAILURE_STAGE: ${{ steps.checkout_code.outcome == 'failure' && 'checkout_code' || steps.setup_php_8_3.outcome == 'failure' && 'setup_php_8_3' || steps.clear_any_existing_composer_cache.outcome == 'failure' && 'clear_any_existing_composer_cache' || steps.install_composer_dependencies_no_cache.outcome == 'failure' && 'install_composer_dependencies_no_cache' || steps.clean_up_potential_artifact_directories.outcome == 'failure' && 'clean_up_potential_artifact_directories' || steps.prepare_plugin_check_build_directory.outcome == 'failure' && 'prepare_plugin_check_build_directory' || steps.wordpress_plugin_check.outcome == 'failure' && 'wordpress_plugin_check' || steps.handle_plugin_check_completion.outcome == 'failure' && 'handle_plugin_check_completion' || 'unknown_or_canceled' }}
+          FAILURE_STAGE: ${{ needs.plugin-check.outputs.failure-stage || 'unknown_or_canceled' }}
           PHP_VERSION: '8.3'
           RUN_ID: ${{ github.run_id }}
           WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         with:
           filename: .github/ISSUE_TEMPLATE/plugin-check-failure.md
           update_existing: false
-
-      - name: Mark job as failed after issue creation
-        id: mark_job_as_failed_after_issue_creation
-        if: ${{ failure() }}
-        run: |
-          echo "::error::Plugin Check job failed; see the failed step and reporting outcome."
-          exit 1
 
   phpcs:
     name: PHPCS (PHP 8.3)
@@ -814,12 +824,13 @@ jobs:
         id: install_composer_dependencies
         uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6  # v4
         with:
-          dependency-versions: highest
+          dependency-versions: locked
           composer-options: "--prefer-dist --no-progress"
 
       - name: Security Check for known vulnerabilities in dependencies
         id: security_check_for_known_vulnerabilities_in_dependencies
-        uses: symfonycorp/security-checker-action@258311ef7ac571f1310780ef3d79fc5abef642b5  # v5
+        # An advisory for a locked package fails the job; an abandoned package is only listed.
+        run: composer audit --locked --abandoned=report
 
       - name: WordPress Security Scan
         id: wordpress_security_scan
